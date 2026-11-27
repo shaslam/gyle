@@ -1,7 +1,8 @@
 # Keeps a free-plan Supabase project from being paused for inactivity by making one small
 # database write every three days. Not needed on a paid plan.
 #
-# Set two repository secrets (Settings -> Secrets and variables -> Actions):
+# It reads the project URL and publishable key from js/config.js. To use another project,
+# set two repository secrets (Settings -> Secrets and variables -> Actions):
 #   SUPABASE_URL   e.g. https://abcdefghijkl.supabase.co
 #   SUPABASE_KEY   the project's publishable (or legacy anon) key
 #
@@ -14,17 +15,28 @@ on:
     - cron: "23 5 */3 * *"
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   heartbeat:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: js/config.js
+          sparse-checkout-cone-mode: false
       - name: Write a heartbeat
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
         run: |
+          : "${SUPABASE_URL:=$(sed -n "s/^export const SUPABASE_URL = '\([^']*\)'.*/\1/p" js/config.js)}"
+          : "${SUPABASE_KEY:=$(sed -n "s/^export const SUPABASE_KEY = '\([^']*\)'.*/\1/p" js/config.js)}"
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::No Supabase URL or key: set them in js/config.js or as repository secrets"
+            exit 1
+          fi
           curl --fail-with-body --silent --show-error \
             --request POST "$SUPABASE_URL/rest/v1/rpc/gyle_heartbeat" \
             --header "apikey: $SUPABASE_KEY" \
