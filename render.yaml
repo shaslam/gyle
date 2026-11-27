@@ -1,0 +1,50 @@
+# Render Blueprint for Gyle: a static site served from the repo root, with no build step.
+# Put this file in the root of the gyle repo, then in Render: New > Blueprint > pick the repo.
+# Every push to the branch below redeploys the site.
+
+services:
+  - type: web
+    runtime: static
+    name: gyle
+    branch: main
+    buildCommand: "true"        # nothing to build; the files are served as they are
+    staticPublishPath: .
+
+    # Adding the root domain also sets up www.gyle.beer as a redirect to it.
+    domains:
+      - gyle.beer
+
+    headers:
+      # Always fetch the latest app code. The files are small, and this avoids a phone
+      # running last week's JavaScript against this week's data.
+      - path: /*
+        name: Cache-Control
+        value: no-cache
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+
+      # Limits what the page may load and, above all, where it may send data: only GitHub,
+      # Supabase and ThingSpeak. This is the hardening for tokens kept in the browser.
+      # It starts as Report-Only, which blocks nothing and logs would-be violations in the
+      # browser console. Use the site for a few days; when the console stays clean, rename
+      # the header to Content-Security-Policy to enforce it.
+      - path: /*
+        name: Content-Security-Policy-Report-Only
+        value: >-
+          default-src 'self';
+          script-src 'self';
+          style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+          font-src 'self' https://fonts.gstatic.com;
+          img-src 'self' data: blob:;
+          connect-src 'self' https://api.github.com https://*.supabase.co https://api.thingspeak.com;
+          worker-src 'self';
+          base-uri 'self';
+          form-action 'self';
+          frame-ancestors 'none'
