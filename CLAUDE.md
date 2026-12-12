@@ -21,7 +21,7 @@ node --experimental-websocket tests/android/device.mjs   # the app on an emulato
 
 The browser tests need Python Playwright (`pip install playwright` in a virtual environment), Google Chrome, and the app served on port 8765.
 
-Always run `node tests/calc.test.mjs` after touching `js/calc.js`, `js/data.js` or `js/beerjson.js`.
+Always run `node tests/calc.test.mjs` after touching `js/calc.js`, `js/data.js`, `js/beerjson.js` or `js/library.js`.
 
 The Android app and the iOS app pack the web files at build time. After a change to `index.html`, `css/`, `js/` or `fonts/`, an app shows it only after a new build and install. A new top-level web file or folder must also be added to `sitePaths` in `android/app/build.gradle` and to `ios/copy-web-files.sh`, or the page gets a 404 for it inside the app.
 
@@ -54,6 +54,7 @@ The Android app and the iOS app pack the web files at build time. After a change
 | `js/config.js` | Supabase project URL and public key (filled in, so Settings does not ask for them) |
 | `js/native.js` | `native`: the `GyleNative` object of the Android or iOS app, or null in a browser. Every app-only branch in the web code tests this. `ios` is true in the iOS app only (`native.platform === 'ios'`). Also `APP_LINK` (`gyle://auth`) |
 | `js/demo.js` | `demoData()`: four recipes and four brew logs for the demo of the apps, with dates counted back from today. `loadDemo()` in `app.js` adds the recipe snapshot, equipment and checklist to each brew |
+| `js/library.js` | The Library tab's data: reference recipes from breweries in the app's own model plus a `lib` block (source, the source's stated numbers, what Gyle filled in). `libraryList()` and `libraryRecipe(id)` hand out copies, so nothing can change the originals. The comment at the top gives the rules |
 | `js/picker.js` | `pickSelects()`: in the Android and iOS apps, a tap on any single `<select>` opens a `dialog.choose` popup with `.pick` rows in place of Android's list. It sets the select and sends `input` and `change`, so screens need no changes |
 | `android/` | The Android app. Plain Java, no libraries, one Activity with a WebView. See "Android app" below |
 | `ios/` | The iOS app. Plain Swift (UIKit), no libraries, one view controller with a WKWebView. See "iOS app" below |
@@ -115,6 +116,14 @@ count up in `version`. Old recipes without these fields are version 1 of a famil
 their own id (`familyOf()`, `versionOf()` in `app.js`). Lists show only the newest version per
 family (`latestOnly()`), and the brew queue keeps the newest version's id (`swapInQueue()`).
 A recipe started from another one gets a new family and `basedOn: { id, name, version }`.
+
+### Library
+
+Stuart asked for a Library tab of reference recipes from breweries, read-only, where a copy into Recipes is the way to brew one (2026-12-12). `libraryView()` and `libraryPage()` in `app.js` draw the list and one recipe. `copyFromLibrary()` makes an ordinary recipe with `basedOn: { id: 'lib:<library id>', name, version: 1 }`, the brewery in front of the name, and notes that hold the source, its stated numbers and what Gyle filled in. `versionBar()` links a `lib:` id back to the library page, and the library page lists the person's copies. The copy keeps the source's batch size and efficiency, and the recipe page offers **Scale recipe to fit**.
+
+Sources on 2026-12-12: BrewDog DIY Dog (17 recipes, from the `punkapi-db` npm package 2.6.0, MIT, non-commercial terms from BrewDog), Avery's own beer pages (7), Sierra Nevada Pale Ale (Stuart sent a screenshot of the brewery's page, because the site refuses automated downloads), and four free pages of the American Homebrewers Association (Fuller's Chiswick Bitter, Ruddles Best Bitter, Bell's Two Hearted, Left Hand Milk Stout). Most association clone pages are for members only and were left out. He wants everything in grams and °C, never ounces or °F.
+
+The efficiency and the yeast attenuation of a library recipe are set so that Gyle's OG and FG match the source. IBU and colour do not match and the page shows both columns. Malt colours and potentials, and hop alphas where the source gives none, are from memory. The script that built the first set was a one-off and is not in the repo: edit `js/library.js` by hand. `tests/calc.test.mjs` checks every library recipe.
 
 ### Brew photos and timeline
 

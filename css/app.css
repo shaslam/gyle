@@ -409,7 +409,7 @@ input[type="checkbox"] { width: 22px; height: 22px; flex: 0 0 22px; accent-color
 .q-row.dragging .grip { cursor: grabbing; background: var(--gold-deep); }
 .q-row.dragging .item, .q-row.dragging .grip { box-shadow: 0 14px 26px rgb(40 26 4 / .4); }
 @media (prefers-reduced-motion: reduce) { .q-row { transition: none; } }
-#recipe-list { display: flex; flex-direction: column; gap: 10px; }
+#recipe-list, #lib-list { display: flex; flex-direction: column; gap: 10px; }
 .q-head { background: none; padding: 0; margin: 8px 0 -2px; font: 800 12px/1 var(--font-body); font-stretch: 75%; letter-spacing: .16em; text-transform: uppercase; color: var(--on-wall-muted); }
 .q-head:first-child { margin-top: 0; }
 .q-row.archived .item { opacity: .78; }
@@ -728,3 +728,28 @@ dialog.photo-view .caption { margin: 10px 0 0; font-size: 14px; }
 /* Brew page: the device picker and its fetch button on one line. */
 .dev-row { align-items: flex-end; margin-top: 14px; }
 .dev-row .btn { margin-bottom: 2px; }
+
+/* ---- library: reference recipes, read-only ---- */
+.lib-intro { margin: 0 0 4px; }
+.lib-title { margin: 0; font: 400 24px/1.15 var(--font-display); overflow-wrap: anywhere; }
+.lib-about { margin: 6px 0 0; font-size: 14px; }
+.lib-facts { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.lib-mine { margin: 0; }
+.lib-mine a { color: var(--ink); font-weight: 600; }
+.row.compact.ro { padding: 2px 0; }
+.row.compact.ro + .row.compact.ro { margin-top: 6px; padding-top: 8px; }
+.ro .name-btn { cursor: default; }
+.ro .name-btn strong, .ro .name-btn:hover strong { text-decoration: none; }
+.ro-amt { flex: 0 0 auto; font: 500 14px/1 var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row.compact.ro .derived { flex-basis: 62px; color: var(--muted); }
+.lib-nums { margin-top: 0; }
+.lib-source { margin: 0 0 10px; font-size: 14px; }
+.lib-source a { color: var(--warn); font-weight: 600; }
+.lib-filled summary { cursor: pointer; font: 700 12px/1.4 var(--font-body); font-stretch: 80%; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lib-filled ul { margin: 10px 0 0; padding-left: 18px; font-size: 14px; }
+.lib-filled li + li { margin-top: 6px; }
+.lib-foot { flex-direction: column; align-items: flex-start; gap: 8px; }
+.lib-foot .hint { margin: 0; }
+/* Five tabs: a little less letter spacing so "Settings" fits on a narrow phone. */
+@media (max-width: 420px) { .tabs a { letter-spacing: .08em; font-size: 12px; } }
+

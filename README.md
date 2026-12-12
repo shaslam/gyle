@@ -104,6 +104,7 @@ js/config.js        Supabase project URL and public key
 supabase/setup.sql  database setup for the Supabase backend
 js/timer.js         brew-day timer, alerts and notifications
 js/sources.js       reading sources for automatic gravity readings (ThingSpeak)
+js/library.js       the Library: reference recipes from breweries, read-only
 js/brewsheet.js     the brew sheet, as a web page and as a PDF
 js/pdf.js           a small PDF writer for the brew sheet
 fonts/              the web fonts, served from this site
@@ -166,6 +167,35 @@ must have a name of its own: no two recipes can share a name, except the version
 recipe. Renaming a version renames all its versions, and an imported recipe whose name is
 already in use gets a number added ("Best Bitter 2"). It starts as a copy at version 1 and links back to the
 recipe it was based on.
+
+## Library
+
+The **Library** tab holds reference recipes that breweries and brewing bodies gave to
+homebrewers. You cannot change a library recipe. To brew one, open it and press **Copy to my
+recipes**. The copy is an ordinary recipe: scale it to your equipment with **Scale recipe to
+fit**, change it, and brew from it. The copy says which library recipe it came from, and its
+notes hold the source, the figures of the source, and what Gyle filled in.
+
+| Source | Recipes |
+|---|---|
+| BrewDog, DIY Dog | 17, for example Punk IPA, Dead Pony Club, 5am Saint, Hazy Jane, Jet Black Heart |
+| Avery Brewing, the beer pages of averybrewing.com | 7, for example White Rascal, Avery IPA, Ellie's Brown Ale, Maharaja |
+| Sierra Nevada, sierranevada.com | Pale Ale |
+| American Homebrewers Association, free recipe pages | Fuller's Chiswick Bitter, Ruddles Best Bitter, Bell's Two Hearted Ale, Left Hand Milk Stout |
+
+Everything is metric. Each library page shows two columns of numbers: what the source states
+for the beer, and what Gyle works out from the ingredients. Bitterness and colour differ most.
+Gyle counts no bitterness for hops added at 0 minutes, and its colour estimate reads pale.
+
+No source gives everything that Gyle needs. **What Gyle filled in** on each page lists the
+gaps: for example the alpha acid of the hops in DIY Dog, or grain weights where a brewery
+gives percentages. Malt colours and potentials are typical values. Check them when you brew.
+
+The Left Hand recipe is a clone recipe from the association, and its page does not say that
+the brewery supplied it. DIY Dog is free to use and share, but not for commercial use.
+
+To add a recipe, add an entry to `js/library.js`. The comment at the top of that file gives
+the rules.
 
 ## Starting a brew
 

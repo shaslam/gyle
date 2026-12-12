@@ -12,6 +12,7 @@ import { photos, shrink, newPhotoId } from './photos.js';
 import { native, ios } from './native.js';
 import { pickSelects } from './picker.js';
 import { demoData } from './demo.js';
+import { libraryList, libraryRecipe, LIBRARY_SOURCES } from './library.js';
 
 // ---------- helpers ----------
 const $ = (s, el = document) => el.querySelector(s);
@@ -1267,8 +1268,9 @@ function gauge(key, label, value, text, range, rangeText, d = 0, extra = '', wor
 // Under the recipe name: which version this is, links to the others, and what it was based on.
 function versionBar(id, r) {
   const all = versionsOf(familyOf(id, r)), latest = all.at(-1);
-  const based = r.basedOn && (store.get('recipes', r.basedOn.id)
-    ? `<a href="#recipe/${esc(r.basedOn.id)}">${esc(vName(r.basedOn))}</a>` : esc(vName(r.basedOn)));
+  const libId = libIdOf(r);
+  const based = r.basedOn && (libId && libraryRecipe(libId) ? `<a href="#library/${esc(libId)}">${esc(r.basedOn.name)}</a> in the Library`
+    : store.get('recipes', r.basedOn.id) ? `<a href="#recipe/${esc(r.basedOn.id)}">${esc(vName(r.basedOn))}</a>` : esc(vName(r.basedOn)));
   const list = all.length ? all : [{ id, data: r }];
   const parts = [
     `<span class="v-list" aria-label="Versions">${list.map(x => x.id === id
@@ -2926,12 +2928,145 @@ function settingsView(sub) {
 }
 
 // ---------- shell ----------
+// ---------- library ----------
+// Reference recipes from js/library.js. They are read-only: a person copies one into their own
+// recipes to brew it or change it. The copy remembers the library recipe as `basedOn.id`, 'lib:<id>'.
+const libIdOf = r => (String(r?.basedOn?.id || '').startsWith('lib:') ? r.basedOn.id.slice(4) : '');
+// The brewery's name as it reads in front of a beer name: "Avery Brewing" -> "Avery".
+const libShort = lib => lib.brewery.replace(/ (Brewing|Brewery)$/, '');
+const libCopyName = r => (r.name.startsWith(libShort(r.lib)) ? r.name : `${libShort(r.lib)} ${r.name}`);
+// The beer's colour: the brewery's own number when it gives one, because Gyle's estimate reads pale.
+const libHex = (r, s) => C.srmToHex(r.lib.stated.ebc ? C.ebcToSrm(r.lib.stated.ebc) : s.srm);
+const libSourceUrl = lib => lib.url || LIBRARY_SOURCES[lib.src].url;
+
+function copyFromLibrary(id) {
+  const src = libraryRecipe(id);
+  if (!src) return;
+  const { lib, ...r } = src, source = LIBRARY_SOURCES[lib.src], st = lib.stated;
+  let name = libCopyName(src);
+  for (let i = 2; nameTaken(name); i++) name = `${libCopyName(src)} (${i})`;
+  const figures = [st.og && `OG ${sg(st.og)}`, st.fg && `FG ${sg(st.fg)}`, st.abv && `ABV ${n(st.abv)} %`, st.ibu && `${n(st.ibu, 0)} IBU`, st.ebc && `${n(st.ebc, 0)} EBC`].filter(Boolean).join(', ');
+  const filled = [...source.filled, ...(lib.filled || [])];
+  Object.assign(r, {
+    name, status: 'planning', created: today(), modified: today(),
+    basedOn: { id: 'lib:' + id, name: `${src.name}, ${lib.brewery}`, version: 1 },
+    notes: [
+      `Copied from the Gyle library. Source: ${source.name} (${libSourceUrl(lib)}).`,
+      figures && `The source's figures: ${figures}.`,
+      lib.twist && `From the source: ${lib.twist}`,
+      filled.length && `What Gyle filled in:\n${filled.map(x => '- ' + x).join('\n')}`,
+    ].filter(Boolean).join('\n\n'),
+  });
+  const nid = `${slug(name)}-${uid()}`;
+  store.put('recipes', nid, r);
+  location.hash = '#recipe/' + nid;
+  toast(`${name} is in your recipes. This copy is yours to change.`);
+}
+
+let libShow = 'all', libQ = ''; // the brewery filter and the search, kept while the app is open
+function libraryView(id) {
+  if (id) return libraryPage(id);
+  const all = libraryList(), eq = defaultProfile();
+  const breweries = [...new Set(all.map(x => x.data.lib.brewery))];
+  ctx = {
+    raw(t) { if (t.id === 'q') { libQ = t.value; draw(); } },
+    actions: {
+      find() {
+        const box = $('#find');
+        if (box.hidden) { box.hidden = false; $('#q').focus(); }
+        else { box.hidden = true; $('#q').value = ''; if (libQ) libQ = ''; }
+        draw();
+      },
+      filter() {
+        menuDialog('Show', [{ v: 'all', name: 'All breweries', about: String(all.length), on: libShow === 'all' },
+          ...breweries.map(b => ({ v: b, name: b, about: String(all.filter(x => x.data.lib.brewery === b).length), on: libShow === b }))], v => { libShow = v; draw(); });
+      },
+    },
+  };
+  const tool = (act, name) => `<button type="button" class="tool-btn" data-act="${act}">${icon(name)}</button>`;
+  view.innerHTML = `
+    <div class="page-head"><h1>Library</h1></div>
+    <p class="hint on-wall lib-intro">Recipes that breweries gave to homebrewers. To brew one, open it and copy it to your recipes.</p>
+    <div class="list-tools">
+      ${tool('find', 'search')}${tool('filter', 'filter')}
+      <label class="find" id="find" for="q"${libQ ? '' : ' hidden'}><span class="sr">Search by beer, brewery or style</span><input id="q" type="search" placeholder="Beer, brewery or style" value="${esc(libQ)}"></label>
+      <span class="tools-note" id="tools-note"></span>
+    </div>
+    <div id="lib-list"></div>`;
+  const row = ({ id, data: r }) => {
+    const s = C.recipeStats(r, eq);
+    return `<a class="item" href="#library/${id}">${pint(libHex(r, s), 34)}
+      <span class="item-main"><strong>${esc(r.name)}</strong><small>${esc(r.style)} · ${n(r.batchSize, 0)} L</small></span>
+      <span class="item-stats"><span><b>${sg(s.og)}</b> OG</span>${r.lib.stated.ibu ? `<span><b>${n(r.lib.stated.ibu, 0)}</b> IBU</span>` : ''}<span class="pct"><b>${n(r.lib.stated.abv ?? s.abv)}</b>%</span></span></a>`;
+  };
+  function draw() {
+    const set = (act, on, words) => { const b = $(`.tool-btn[data-act=${act}]`); b.classList.toggle('on', on); b.setAttribute('aria-label', words); b.title = words; };
+    const finding = !$('#find').hidden;
+    set('find', finding, finding ? 'Close the search' : 'Search by beer, brewery or style');
+    $('.tool-btn[data-act=find]').setAttribute('aria-expanded', finding);
+    set('filter', libShow !== 'all', `Show: ${libShow === 'all' ? 'All breweries' : libShow}. Press to change`);
+    const q = libQ.trim().toLowerCase();
+    const shown = all.filter(({ data: r }) => (libShow === 'all' || r.lib.brewery === libShow) && (!q || `${r.name} ${r.lib.brewery} ${r.style}`.toLowerCase().includes(q)));
+    $('#tools-note').textContent = libShow !== 'all' || q ? `${shown.length} of ${all.length}` : '';
+    $('#lib-list').innerHTML = shown.length
+      ? breweries.map(b => ({ b, items: shown.filter(x => x.data.lib.brewery === b) })).filter(g => g.items.length)
+        .map(g => `<h2 class="q-head on-wall">${esc(g.b)} · ${esc(g.items[0].data.lib.place)}</h2><div class="list">${g.items.map(row).join('')}</div>`).join('')
+      : '<div class="list"><p class="empty">No library recipes match.</p></div>';
+  }
+  draw();
+}
+
+// One library recipe, read-only.
+function libraryPage(id) {
+  const r = libraryRecipe(id);
+  if (!r) return notFound('library recipe', '#library');
+  const lib = r.lib, source = LIBRARY_SOURCES[lib.src], st = lib.stated, s = C.recipeStats(r, defaultProfile());
+  const mine = latestOnly(store.list('recipes').filter(x => libIdOf(x.data) === id));
+  ctx = { actions: { copy: () => copyFromLibrary(id) } };
+  const ro = (glyph, name, small, amount, derived) => `<div class="row compact ro"><span class="name-btn${glyph ? ' glyph' : ''}">${glyph}<span><strong>${esc(name)}</strong>${small ? `<small class="when">${esc(small)}</small>` : ''}</span></span>
+    <span class="ro-amt">${amount}</span><output class="derived">${derived}</output></div>`;
+  const card = (title, rows) => (rows.length ? `<section class="card"><div class="sec-head"><h2>${title}</h2></div>${rows.join('')}</section>` : '');
+  const num = (v, text) => (v ? text : '–');
+  const figure = (label, theirs, ours) => `<tr><th>${label}</th><td>${theirs}</td><td>${ours}</td></tr>`;
+  const filled = [...source.filled, ...(lib.filled || [])];
+  const copyBtn = '<button type="button" class="btn primary" data-act="copy">Copy to my recipes</button>';
+  view.innerHTML = `
+    <div class="page-head"><a class="back" href="#library">← Library</a><div class="actions">${copyBtn}</div></div>
+    <section class="label-card">
+      <div class="label-main"><span class="overline">${esc(lib.brewery)} · ${esc(lib.place)}</span>
+        <h1 class="lib-title">${esc(r.name)}</h1>
+        <p class="lib-about">${esc(lib.about)}</p>
+        <p class="lib-facts">${esc(r.style)} · ${n(r.batchSize, 0)} L · ${esc(r.type)}${lib.first ? ` · first brewed ${esc(lib.first)}` : ''}</p></div>
+      <div class="label-art">${pint(libHex(r, s), 84)}<span class="stamp"><b>${n(st.abv ?? s.abv)}</b>% ABV</span></div>
+    </section>
+    ${mine.length ? `<p class="hint on-wall lib-mine">In your recipes: ${mine.map(x => `<a href="#recipe/${x.id}">${esc(vName(x.data))}</a>`).join(', ')}</p>` : ''}
+    <section class="card"><div class="sec-head"><h2>Numbers</h2></div>
+      <table class="pva lib-nums"><thead><tr><th></th><th>${esc(libShort(lib))}</th><th>Gyle</th></tr></thead><tbody>
+        ${figure('OG', num(st.og, sg(st.og)), sg(s.og))}${figure('FG', num(st.fg, sg(st.fg)), sg(s.fg))}
+        ${figure('ABV %', num(st.abv, n(st.abv)), n(s.abv))}${figure('IBU', num(st.ibu, n(st.ibu, 0)), n(s.ibu, 0))}
+        ${figure('Colour EBC', num(st.ebc, n(st.ebc, 0)), n(s.ebc, 0))}
+      </tbody></table>
+      <p class="hint">The first column is what the source states for the beer. The second is what Gyle works out from the ingredients below, at ${n(+r.efficiency, 0)} % efficiency. They differ most in bitterness and colour.</p></section>
+    ${card('Fermentables', r.fermentables.map((f, i) => ro(maltGlyph(f.color), f.name, f.type !== 'grain' ? f.type : '', `${n(f.amount, 2)} kg`, `${n(s.fermPct[i], 0)} %`)))}
+    ${card('Hops', r.hops.map(h => ro(radar(hopAroma(h.name), { size: 38 }), h.name, `${hopWhen(h)}${h.form === 'leaf' ? ' · whole cone' : ''}`, `${n(h.amount, h.amount % 1 ? 1 : 0)} g`, `${n(h.alpha, 1)} %`)))}
+    ${card('Yeast', r.yeasts.map(y => ro(yeastGlyph(y.attenuation), y.name, [y.lab, y.form].filter(Boolean).join(' · '), '', `${n(+y.attenuation, 0)} %`)))}
+    ${card('Other additions', r.miscs.map(m => ro('', m.name, miscWhen(m), `${n(m.amount, m.amount % 1 ? 1 : 0)} ${m.unit}`, '')))}
+    ${card(r.type === 'extract' ? 'Steep' : 'Mash', r.mash.map(m => ro('', m.name, '', `${n(m.temp, m.temp % 1 ? 1 : 0)} °C`, `${n(m.time, 0)} min`)))}
+    ${card('Fermentation', r.fermentation.map(f => ro('', f.name, '', `${n(f.temp, f.temp % 1 ? 1 : 0)} °C`, `${n(f.days, 0)} days`)))}
+    <section class="card"><div class="sec-head"><h2>Source</h2></div>
+      <p class="lib-source"><a href="${esc(libSourceUrl(lib))}" target="_blank" rel="noopener">${esc(source.name)}</a>, ${esc(source.by)}. ${esc(source.about)}</p>
+      ${lib.twist ? `<p class="lib-source"><b>From the source:</b> ${esc(lib.twist)}</p>` : ''}
+      <details class="lib-filled"><summary>What Gyle filled in</summary><ul>${filled.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+        <p class="hint">Malt colours and potentials are typical values. Check them, and the alpha acid of your hops, when you brew.</p></details></section>
+    <div class="foot-actions on-wall lib-foot">${copyBtn}<p class="hint on-wall">The copy goes into your recipes, where you can scale it to your equipment and change it. The library recipe stays as it is.</p></div>`;
+}
+
 function notFound(what, back) {
   ctx = {};
   view.innerHTML = `<div class="empty-state"><h2>That ${what} is not here</h2><p>It may have been deleted, or not synced to this device yet.</p><a class="btn" href="${back}">Back</a></div>`;
 }
 
-const ROUTES = { recipes: recipesView, recipe: recipeView, sheet: sheetView, brews: brewsView, brew: brewView, tools: toolsView, tool: toolView, settings: settingsView, welcome: welcomeView };
+const ROUTES = { recipes: recipesView, recipe: recipeView, sheet: sheetView, brews: brewsView, brew: brewView, tools: toolsView, tool: toolView, settings: settingsView, welcome: welcomeView, library: libraryView };
 const TAB_OF = { recipe: 'recipes', brew: 'brews', tool: 'tools' };
 let routeKey = '';
 // In an app, a person who is not signed in and not in the demo must choose one first.
