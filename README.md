@@ -104,7 +104,8 @@ js/config.js        Supabase project URL and public key
 supabase/setup.sql  database setup for the Supabase backend
 js/timer.js         brew-day timer, alerts and notifications
 js/sources.js       reading sources for automatic gravity readings (ThingSpeak)
-js/library.js       the Library: reference recipes from breweries, read-only
+js/library.js       the Library: reference recipes, read-only. The first, hand-made set
+js/library-more.js  the larger second set, which loads when the Library opens
 js/brewsheet.js     the brew sheet, as a web page and as a PDF
 js/pdf.js           a small PDF writer for the brew sheet
 fonts/              the web fonts, served from this site
@@ -170,18 +171,23 @@ recipe it was based on.
 
 ## Library
 
-The **Library** tab holds reference recipes that breweries and brewing bodies gave to
-homebrewers. You cannot change a library recipe. To brew one, open it and press **Copy to my
-recipes**. The copy is an ordinary recipe: scale it to your equipment with **Scale recipe to
-fit**, change it, and brew from it. The copy says which library recipe it came from, and its
-notes hold the source, the figures of the source, and what Gyle filled in.
+The **Library** tab holds 216 reference recipes that breweries, maltsters and brewing bodies
+published for brewers. You cannot change a library recipe. To brew one, open it and press
+**Copy to my recipes**. The copy is an ordinary recipe: scale it to your equipment with
+**Scale recipe to fit**, change it, and brew from it. The copy says which library recipe it
+came from, and its notes hold the source, the figures of the source, and what Gyle filled in.
+
+The list shows one heading for each brewery or source. Press a heading to open it. The search
+looks through all of them.
 
 | Source | Recipes |
 |---|---|
 | BrewDog, DIY Dog | 17, for example Punk IPA, Dead Pony Club, 5am Saint, Hazy Jane, Jet Black Heart |
 | Avery Brewing, the beer pages of averybrewing.com | 7, for example White Rascal, Avery IPA, Ellie's Brown Ale, Maharaja |
 | Sierra Nevada, sierranevada.com | Pale Ale |
-| American Homebrewers Association, free recipe pages | Fuller's Chiswick Bitter, Ruddles Best Bitter, Bell's Two Hearted Ale, Left Hand Milk Stout |
+| Crisp Malt, crispmalt.com | 29, most of them British styles: bitters, milds, porters, stouts, and some lagers |
+| Castle Malting, castlemalting.com | 43, most of them Belgian styles |
+| American Homebrewers Association, free recipe pages | 119: four brewery recipes (Fuller's Chiswick Bitter, Ruddles Best Bitter, Bell's Two Hearted Ale, Left Hand Milk Stout) and 115 recipes by homebrewers, competition winners and clone recipes |
 
 Everything is metric. Each library page shows two columns of numbers: what the source states
 for the beer, and what Gyle works out from the ingredients. Bitterness and colour differ most.
@@ -191,8 +197,18 @@ No source gives everything that Gyle needs. **What Gyle filled in** on each page
 gaps: for example the alpha acid of the hops in DIY Dog, or grain weights where a brewery
 gives percentages. Malt colours and potentials are typical values. Check them when you brew.
 
-The Left Hand recipe is a clone recipe from the association, and its page does not say that
-the brewery supplied it. DIY Dog is free to use and share, but not for commercial use.
+Crisp Malt and Castle Malting write their recipes for a brewery, for 1,630 and 100 litres.
+Gyle scaled them to 20 litres at 72 % efficiency. A brewery gets more bitterness from its
+hops than a homebrewer does, so add hops to the copy if you want the bitterness of the source.
+
+A script read the 115 association recipes from the pages. It kept a recipe only when it
+understood every malt, hop and yeast line. It did not copy the descriptions and the brewing
+directions of the pages, so open the link on the recipe before you brew. The association has
+about 1,340 more recipes for members only. Those are not in Gyle.
+
+A clone recipe is somebody's attempt to copy a beer. The Left Hand recipe and the clone
+recipes of the association do not say that the brewery supplied them. DIY Dog is free to use
+and share, but not for commercial use.
 
 To add a recipe, add an entry to `js/library.js`. The comment at the top of that file gives
 the rules.

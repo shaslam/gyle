@@ -7,7 +7,7 @@ import { grainDiPh } from '../js/data.js';
 import { sheetPdf } from '../js/brewsheet.js';
 import { toWinAnsi } from '../js/pdf.js';
 import { inBeer } from '../js/sources.js';
-import { libraryList, libraryRecipe, LIBRARY_SOURCES } from '../js/library.js';
+import { libraryList, libraryRecipe, LIBRARY_SOURCES, loadLibrary, libraryReady } from '../js/library.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: got ${a}, expected ${b} ±${tol}`);
 
@@ -242,8 +242,12 @@ assert.match(raw, /\(House Pale Ale \\\(v2\\\)\) Tj/, 'brackets in text are esca
 }
 // Library recipes: complete, metric, and close to the numbers that their source states.
 {
+  // The first set is there at once. The second set comes with loadLibrary().
+  const first = libraryList().length;
+  assert.ok(first >= 20 && !libraryReady(), 'library: the first set is there before the load');
+  await loadLibrary(); await loadLibrary();
   const list = libraryList();
-  assert.ok(list.length >= 20, 'library: has recipes');
+  assert.ok(libraryReady() && list.length >= first + 150, 'library: the second set is there after the load');
   assert.equal(new Set(list.map(x => x.id)).size, list.length, 'library: ids are unique');
   for (const { id, data: r } of list) {
     const src = LIBRARY_SOURCES[r.lib.src], st = r.lib.stated, got = C.recipeStats(r, {});
@@ -251,10 +255,13 @@ assert.match(raw, /\(House Pale Ale \\\(v2\\\)\) Tj/, 'brackets in text are esca
     assert.ok(r.name && r.style && r.lib.brewery && r.lib.place && r.lib.about, `${id}: has a name, style, brewery, place and a line about it`);
     assert.ok(r.fermentables.length && r.hops.length && r.yeasts.length === 1 && r.mash.length && r.fermentation.length, `${id}: has every ingredient list`);
     for (const f of r.fermentables) assert.ok(f.amount > 0 && f.potential > 1 && f.color >= 0 && f.type, `${id}: ${f.name} is complete`);
-    for (const h of r.hops) assert.ok(h.amount > 0 && h.alpha > 0 && ['boil', 'dry hop'].includes(h.use) && Number.isFinite(h.time), `${id}: ${h.name} is complete`);
+    for (const h of r.hops) assert.ok(h.amount > 0 && h.alpha > 0 && ['boil', 'dry hop', 'whirlpool', 'first wort', 'mash'].includes(h.use) && Number.isFinite(h.time) && (h.use !== 'whirlpool' || h.temp > 0), `${id}: ${h.name} is complete`);
+    assert.ok(r.batchSize >= 3 && r.boilTime >= 30 && r.mash.every(m => m.temp >= 35 && m.temp <= 80 && m.time > 0) && r.fermentation.every(x => x.temp >= -2 && x.temp <= 35 && x.days > 0), `${id}: sizes, times and temperatures are sensible`);
+    assert.ok(!/\b(oz|lbs?|gal|gallons?|quarts?)\b|°\s*F\b/i.test(JSON.stringify([r.fermentables, r.hops, r.yeasts, r.miscs, r.lib.twist || ''])), `${id}: no ounces, pounds, gallons or °F`);
     assert.ok(r.efficiency >= 55 && r.efficiency <= 85, `${id}: efficiency ${r.efficiency} is one a homebrewer gets`);
     near(got.og, st.og, 0.0015, `${id}: OG against the source`);
-    near(got.fg, st.fg, 0.001, `${id}: FG against the source`);
+    if (st.fg) near(got.fg, st.fg, 0.001, `${id}: FG against the source`);
+    else assert.ok(r.lib.filled.some(x => x.includes('no final gravity')), `${id}: says that the source gives no FG`);
     const back = C.recipeStats(fromBeerJSON(toBeerJSON(r))[0], {});
     near(back.og, got.og, 0.0005, `${id}: OG after a BeerJSON round trip`);
     near(back.ibu, got.ibu, 0.5, `${id}: IBU after a BeerJSON round trip`);

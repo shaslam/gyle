@@ -19,6 +19,12 @@
 //   hop when the source gives none. Check them against the sack and the packet.
 // - The style is Gyle's reading of the beer, as a BJCP 2021 name where one fits.
 //
+// This file holds the first, hand-made set. The much larger second set is in library-more.js, which
+// loadLibrary() reads only when a person opens the Library, so that the app starts fast. That set
+// was converted by a script. Its extra rules are at the top of that file.
+//
+// A source with `plain: true` is not a brewery: its recipes keep their own name in a copy.
+//
 // DIY Dog data: the `punkapi-db` package 2.6.0 (MIT licence, Sam Mason), which holds BrewDog's
 // DIY Dog recipes. BrewDog's terms for DIY Dog: free to use and share, not for commercial use.
 
@@ -52,6 +58,42 @@ export const LIBRARY_SOURCES = {
     name: 'sierranevada.com', by: 'Sierra Nevada Brewing',
     about: 'Sierra Nevada published the homebrew recipe for its Pale Ale on its own website.',
     filled: ['The recipe is in ounces and °F. Gyle converted it to grams and °C.', 'The yeast attenuation is set so that Gyle\'s FG matches the recipe (2.8 °Plato, 1.011).'],
+  },
+  crisp: {
+    name: 'crispmalt.com', by: 'Crisp Malt', url: 'https://crispmalt.com/recipes/',
+    about: 'Crisp Malt, a maltster in Norfolk, publishes recipes for brewers who use its malts. Each one is for a brewery batch of 1,630 litres (10 UK barrels).',
+    filled: [
+      'Gyle scaled the recipe from 1,630 litres to 20 litres. It kept the proportions of the malts and set their weight for 72 % efficiency, so that the OG matches Crisp\'s.',
+      'Crisp adds hops at the "start" or "middle" of the boil, or at "flame out". Gyle puts them at the full boil time, at half of it and at 0 minutes.',
+      'The hop weights are for a brewery, which gets more bitterness from its hops. Gyle\'s IBU is lower than the IBU that Crisp states.',
+      'Crisp names most malts and yeasts without a maker\'s numbers. Gyle uses typical colours and potentials for the malts.',
+      'Crisp gives no fermentation time. Gyle uses 14 days.',
+      'The yeast attenuation is set so that Gyle\'s FG matches Crisp\'s.',
+    ],
+  },
+  castle: {
+    name: 'castlemalting.com', by: 'Castle Malting', url: 'https://www.castlemalting.com/CastleMaltingBeerRecipes.asp?Language=English',
+    about: 'Castle Malting, a maltster in Belgium, publishes recipes for brewers who use its malts. Each one is for 100 litres.',
+    filled: [
+      'Gyle scaled the recipe from 100 litres to 20 litres. It kept the proportions of the malts and set their weight for 72 % efficiency, so that the OG matches the page.',
+      'The page says when to add each hop as minutes after the start of the boil. Gyle shows minutes before the end.',
+      'The page gives OG and FG in °Plato. Gyle converted them.',
+      'Gyle uses typical colours and potentials for the malts.',
+      'The primary fermentation takes the "about" number of days that the page gives. Gyle left out the short rest at 8 °C.',
+      'The yeast attenuation is set so that Gyle\'s FG matches the page.',
+    ],
+  },
+  ahafree: {
+    name: 'American Homebrewers Association', by: 'American Homebrewers Association', url: 'https://homebrewersassociation.org/homebrew-recipes/', plain: true,
+    about: 'Recipes from the free pages of the American Homebrewers Association: recipes by homebrewers, competition winners and clone recipes. Pages for members only are not in Gyle.',
+    filled: [
+      'A script read the ingredient list of the page. Read the page before you brew: its directions can hold steps that Gyle does not show.',
+      'Where the page gives US and metric amounts, Gyle uses the metric ones. It converted the others.',
+      'The efficiency is set so that Gyle\'s OG matches the page, with typical colours and potentials for the malts. It can differ from the efficiency that the page states.',
+      'The yeast attenuation is set so that Gyle\'s FG matches the page.',
+      'Gyle shows one mash step and one fermentation step. Where the page gives no fermentation time, Gyle uses 14 days.',
+      'The style is Gyle\'s reading of the name and of the category on the page.',
+    ],
   },
 };
 
@@ -321,7 +363,16 @@ const RECIPES = {
 
 const full = r => JSON.parse(JSON.stringify({ author: r.lib.brewery, type: 'all grain', mashRatio: 3, notes: '', status: 'planning', ...r }));
 
+// The second set, from library-more.js. loadLibrary() must finish before libraryRecipe() and
+// libraryList() know those recipes. A failed load can be tried again.
+let loading = null, ready = false;
+export const libraryReady = () => ready;
+export function loadLibrary() {
+  loading ||= import('./library-more.js').then(m => { Object.assign(RECIPES, m.MORE); ready = true; }, e => { loading = null; throw e; });
+  return loading;
+}
+
 // One library recipe as a full recipe in the app's model, or null. The caller gets its own copy.
 export const libraryRecipe = id => (Object.hasOwn(RECIPES, id) ? full(RECIPES[id]) : null);
-// Every library recipe: [{ id, data }], in the order of the file.
+// Every library recipe: [{ id, data }], in the order of the files.
 export const libraryList = () => Object.keys(RECIPES).map(id => ({ id, data: full(RECIPES[id]) }));

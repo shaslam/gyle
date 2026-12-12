@@ -12,7 +12,7 @@ import { photos, shrink, newPhotoId } from './photos.js';
 import { native, ios } from './native.js';
 import { pickSelects } from './picker.js';
 import { demoData } from './demo.js';
-import { libraryList, libraryRecipe, LIBRARY_SOURCES } from './library.js';
+import { libraryList, libraryRecipe, LIBRARY_SOURCES, loadLibrary, libraryReady } from './library.js';
 
 // ---------- helpers ----------
 const $ = (s, el = document) => el.querySelector(s);
@@ -1269,7 +1269,7 @@ function gauge(key, label, value, text, range, rangeText, d = 0, extra = '', wor
 function versionBar(id, r) {
   const all = versionsOf(familyOf(id, r)), latest = all.at(-1);
   const libId = libIdOf(r);
-  const based = r.basedOn && (libId && libraryRecipe(libId) ? `<a href="#library/${esc(libId)}">${esc(r.basedOn.name)}</a> in the Library`
+  const based = r.basedOn && (libId ? `<a href="#library/${esc(libId)}">${esc(r.basedOn.name)}</a> in the Library`
     : store.get('recipes', r.basedOn.id) ? `<a href="#recipe/${esc(r.basedOn.id)}">${esc(vName(r.basedOn))}</a>` : esc(vName(r.basedOn)));
   const list = all.length ? all : [{ id, data: r }];
   const parts = [
@@ -2934,7 +2934,9 @@ function settingsView(sub) {
 const libIdOf = r => (String(r?.basedOn?.id || '').startsWith('lib:') ? r.basedOn.id.slice(4) : '');
 // The brewery's name as it reads in front of a beer name: "Avery Brewing" -> "Avery".
 const libShort = lib => lib.brewery.replace(/ (Brewing|Brewery)$/, '');
-const libCopyName = r => (r.name.startsWith(libShort(r.lib)) ? r.name : `${libShort(r.lib)} ${r.name}`);
+// A source that is not a brewery (`plain`) does not put its name in front of the name of a copy.
+const libPlain = lib => !!LIBRARY_SOURCES[lib.src].plain;
+const libCopyName = r => (libPlain(r.lib) || r.name.startsWith(libShort(r.lib)) ? r.name : `${libShort(r.lib)} ${r.name}`);
 // The beer's colour: the brewery's own number when it gives one, because Gyle's estimate reads pale.
 const libHex = (r, s) => C.srmToHex(r.lib.stated.ebc ? C.ebcToSrm(r.lib.stated.ebc) : s.srm);
 const libSourceUrl = lib => lib.url || LIBRARY_SOURCES[lib.src].url;
@@ -2964,10 +2966,22 @@ function copyFromLibrary(id) {
 }
 
 let libShow = 'all', libQ = ''; // the brewery filter and the search, kept while the app is open
+const libOpen = new Set(); // the groups of the list that the person opened
 function libraryView(id) {
+  // Most of the library is in a file of its own, which loads the first time someone comes here.
+  if (!libraryReady()) {
+    const key = routeKey;
+    ctx = { actions: { retry: () => route() } };
+    view.innerHTML = '<div class="page-head"><h1>Library</h1></div><p class="hint on-wall" id="lib-wait">Loading the library…</p>';
+    loadLibrary().then(() => { if (routeKey === key) route(true); }, () => {
+      if (routeKey === key) $('#lib-wait').outerHTML = '<div class="empty-state"><h2>The library did not load</h2><p>It needs a connection the first time.</p><button type="button" class="btn" data-act="retry">Try again</button></div>';
+    });
+    return;
+  }
   if (id) return libraryPage(id);
   const all = libraryList(), eq = defaultProfile();
   const breweries = [...new Set(all.map(x => x.data.lib.brewery))];
+  const byName = (a, b) => a.data.name.localeCompare(b.data.name);
   ctx = {
     raw(t) { if (t.id === 'q') { libQ = t.value; draw(); } },
     actions: {
@@ -2978,15 +2992,16 @@ function libraryView(id) {
         draw();
       },
       filter() {
-        menuDialog('Show', [{ v: 'all', name: 'All breweries', about: String(all.length), on: libShow === 'all' },
+        menuDialog('Show', [{ v: 'all', name: 'Everything', about: String(all.length), on: libShow === 'all' },
           ...breweries.map(b => ({ v: b, name: b, about: String(all.filter(x => x.data.lib.brewery === b).length), on: libShow === b }))], v => { libShow = v; draw(); });
       },
+      group(t) { const b = t.closest('[data-b]').dataset.b; if (!libOpen.delete(b)) libOpen.add(b); draw(); },
     },
   };
   const tool = (act, name) => `<button type="button" class="tool-btn" data-act="${act}">${icon(name)}</button>`;
   view.innerHTML = `
     <div class="page-head"><h1>Library</h1></div>
-    <p class="hint on-wall lib-intro">Recipes that breweries gave to homebrewers. To brew one, open it and copy it to your recipes.</p>
+    <p class="hint on-wall lib-intro">${all.length} recipes from breweries, maltsters and the American Homebrewers Association. To brew one, open it and copy it to your recipes.</p>
     <div class="list-tools">
       ${tool('find', 'search')}${tool('filter', 'filter')}
       <label class="find" id="find" for="q"${libQ ? '' : ' hidden'}><span class="sr">Search by beer, brewery or style</span><input id="q" type="search" placeholder="Beer, brewery or style" value="${esc(libQ)}"></label>
@@ -3004,13 +3019,19 @@ function libraryView(id) {
     const finding = !$('#find').hidden;
     set('find', finding, finding ? 'Close the search' : 'Search by beer, brewery or style');
     $('.tool-btn[data-act=find]').setAttribute('aria-expanded', finding);
-    set('filter', libShow !== 'all', `Show: ${libShow === 'all' ? 'All breweries' : libShow}. Press to change`);
+    set('filter', libShow !== 'all', `Show: ${libShow === 'all' ? 'Everything' : libShow}. Press to change`);
     const q = libQ.trim().toLowerCase();
     const shown = all.filter(({ data: r }) => (libShow === 'all' || r.lib.brewery === libShow) && (!q || `${r.name} ${r.lib.brewery} ${r.style}`.toLowerCase().includes(q)));
     $('#tools-note').textContent = libShow !== 'all' || q ? `${shown.length} of ${all.length}` : '';
+    // Each group folds to its heading. A search or a filter opens what it finds.
+    const narrowed = libShow !== 'all' || !!q;
+    const chevron = '<svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     $('#lib-list').innerHTML = shown.length
-      ? breweries.map(b => ({ b, items: shown.filter(x => x.data.lib.brewery === b) })).filter(g => g.items.length)
-        .map(g => `<h2 class="q-head on-wall">${esc(g.b)} · ${esc(g.items[0].data.lib.place)}</h2><div class="list">${g.items.map(row).join('')}</div>`).join('')
+      ? breweries.map(b => ({ b, items: shown.filter(x => x.data.lib.brewery === b) })).filter(g => g.items.length).map(g => {
+        const open = narrowed || libOpen.has(g.b), lib = g.items[0].data.lib;
+        return `<h2 class="q-head on-wall lib-group"><button type="button" data-act="group" data-b="${esc(g.b)}" aria-expanded="${open}"${narrowed ? ' disabled' : ''}><span>${esc(g.b)} · ${esc(lib.place)}</span><span class="count">${g.items.length}</span>${narrowed ? '' : chevron}</button></h2>
+          ${open ? `<div class="list">${(libPlain(lib) ? [...g.items].sort(byName) : g.items).map(row).join('')}</div>` : ''}`;
+      }).join('')
       : '<div class="list"><p class="empty">No library recipes match.</p></div>';
   }
   draw();
@@ -3041,7 +3062,7 @@ function libraryPage(id) {
     </section>
     ${mine.length ? `<p class="hint on-wall lib-mine">In your recipes: ${mine.map(x => `<a href="#recipe/${x.id}">${esc(vName(x.data))}</a>`).join(', ')}</p>` : ''}
     <section class="card"><div class="sec-head"><h2>Numbers</h2></div>
-      <table class="pva lib-nums"><thead><tr><th></th><th>${esc(libShort(lib))}</th><th>Gyle</th></tr></thead><tbody>
+      <table class="pva lib-nums"><thead><tr><th></th><th>${libPlain(lib) ? 'Source' : esc(libShort(lib))}</th><th>Gyle</th></tr></thead><tbody>
         ${figure('OG', num(st.og, sg(st.og)), sg(s.og))}${figure('FG', num(st.fg, sg(st.fg)), sg(s.fg))}
         ${figure('ABV %', num(st.abv, n(st.abv)), n(s.abv))}${figure('IBU', num(st.ibu, n(st.ibu, 0)), n(s.ibu, 0))}
         ${figure('Colour EBC', num(st.ebc, n(st.ebc, 0)), n(s.ebc, 0))}
