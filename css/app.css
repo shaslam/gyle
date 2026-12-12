@@ -448,6 +448,32 @@ dialog.sheet details { margin-top: 12px; border-top: 1.5px dashed var(--line); p
 dialog.sheet summary { cursor: pointer; font: 700 12px/1.4 var(--font-body); font-stretch: 80%; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 dialog.sheet .foot-actions { margin-top: 16px; }
 
+/* ---- style picker: a field that opens a popup, and the popup's rows ---- */
+.pick-field {
+  width: 100%; height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px;
+  background: var(--paper); border: 1.5px solid var(--line); border-radius: 7px; color: var(--ink);
+  font: 500 14.5px/1.3 var(--font-body); text-align: left; cursor: pointer;
+}
+.pick-field:hover { border-color: var(--ink); }
+.pick-field span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-field span.unset { color: var(--muted); }
+.pick-field svg { flex: 0 0 auto; color: var(--muted); }
+.picks.tall { max-height: 50vh; }
+.picks h3 { margin: 0; padding: 9px 11px 7px; background: var(--cream); border-top: 1px solid var(--line); font: 800 11px/1.2 var(--font-body); font-stretch: 75%; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); position: sticky; top: 0; }
+.picks h3:first-child { border-top: 0; }
+.picks h3 + .pick { border-top: 0; }
+.pick.style { align-items: center; }
+.pick .st { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pick .st b { font: 500 12px/1 var(--font-mono); color: var(--warn); margin-right: 4px; }
+.pick .st small { font: 400 11px/1.3 var(--font-mono); color: var(--muted); white-space: normal; }
+.pick.on .st b { color: var(--gold); }
+.pick.on .st small { color: var(--on-green-muted); }
+.pick .fit { flex: 0 0 auto; font: 800 10px/1 var(--font-body); font-stretch: 75%; font-style: normal; letter-spacing: .14em; text-transform: uppercase; padding: 4px 6px 3px; border: 1.5px solid currentColor; border-radius: 4px; }
+.pick .fit.yes { color: var(--ok); }
+.pick .fit.near { color: var(--warn); }
+.pick.on .fit { color: var(--on-green); }
+.picks .hint.pad { padding: 12px; margin: 0; }
+
 /* ---- list of choices: the Android and iOS apps show this in place of the system list for a <select> ---- */
 dialog.choose {
   width: calc(100% - 32px); max-width: 420px; max-height: 80vh; margin: auto; padding: 14px 12px 12px; overflow: hidden;

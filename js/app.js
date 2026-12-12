@@ -656,6 +656,55 @@ function miscDialog(recipe, index, done) {
   if (editing) { el('amount').focus(); el('amount').select(); } else el('name').focus();
 }
 
+// Popup for choosing the beer style. Search the built-in BJCP list, see each style's ranges, and see
+// which styles this recipe already fits. Anything typed that is not in the list can be kept as a custom style.
+function styleDialog(recipe, stats, done) {
+  document.querySelector('dialog.sheet')?.remove();
+  const dlg = document.createElement('dialog');
+  dlg.className = 'sheet';
+  dlg.innerHTML = `<form novalidate>
+    <div class="sec-head"><h2>Beer style</h2><button type="button" class="icon-btn" data-x aria-label="Close">×</button></div>
+    <label class="fld" for="sd-q"><span>Search by name or BJCP number</span><input id="sd-q" type="search" autocomplete="off" placeholder="pale, stout, 21A…"></label>
+    <div class="picks tall" id="sd-picks"></div>
+    <div class="foot-actions">${recipe.style ? '<button type="button" class="btn" data-clear>No style</button>' : ''}<button type="button" class="btn" data-x>Cancel</button></div>
+  </form>`;
+  document.body.append(dlg);
+  const el = id => dlg.querySelector('#sd-' + id);
+  const has = stats.og > 1.001; // nothing to compare against until the recipe has fermentables
+  const within = (v, [lo, hi], d) => +v.toFixed(d) >= +lo.toFixed(d) && +v.toFixed(d) <= +hi.toFixed(d);
+  const fit = st => [within(stats.og, st.og, 3), within(stats.fg, st.fg, 3), within(stats.ibu, st.ibu, 0), within(stats.srm, st.srm, 0), within(stats.abv, st.abv, 1)].filter(Boolean).length;
+  const row = st => {
+    const f = has ? fit(st) : 0, ebc = st.srm.map(v => Math.round(C.srmToEbc(v)));
+    return `<button type="button" class="pick style${st.name === recipe.style ? ' on' : ''}" data-n="${esc(st.name)}">
+      <span class="st"><span><b>${st.code}</b> ${esc(st.name)}</span>
+        <small>OG&nbsp;${st.og[0].toFixed(3)}–${st.og[1].toFixed(3)} · ${st.ibu[0]}–${st.ibu[1]}&nbsp;IBU · ${ebc[0]}–${ebc[1]}&nbsp;EBC · ${st.abv[0]}–${st.abv[1]}&nbsp;%</small></span>
+      ${f === 5 ? '<em class="fit yes">fits</em>' : f === 4 ? '<em class="fit near">close</em>' : ''}</button>`;
+  };
+  const draw = () => {
+    const q = el('q').value.trim().toLowerCase();
+    const hits = STYLES.filter(st => !q || st.name.toLowerCase().includes(q) || st.code.toLowerCase().startsWith(q));
+    const best = !q && has ? STYLES.map(st => [fit(st), st]).filter(x => x[0] >= 4).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]) : [];
+    const custom = q && !findStyle(q) && (!hits.length || q.length >= 4) ? `<button type="button" class="pick style" data-custom><span class="st"><span>Use “${esc(el('q').value.trim())}” as a custom style</span><small>No guideline ranges are shown for custom styles.</small></span></button>` : '';
+    el('picks').innerHTML = (best.length ? `<h3>Closest to this recipe</h3>${best.map(row).join('')}<h3>All styles</h3>` : '')
+      + hits.map(row).join('') + custom || '<p class="hint pad">No styles match.</p>';
+  };
+  const choose = name => { recipe.style = name; dlg.close(); done(); };
+  dlg.addEventListener('input', draw);
+  dlg.addEventListener('click', e => {
+    const pick = e.target.closest('.pick');
+    if (pick) return choose(pick.hasAttribute('data-custom') ? el('q').value.trim() : pick.dataset.n);
+    if (e.target.closest('[data-clear]')) return choose('');
+    if (e.target.closest('[data-x]') || e.target === dlg) dlg.close();
+  });
+  // Enter picks the first match.
+  dlg.querySelector('form').addEventListener('submit', e => { e.preventDefault(); el('picks').querySelector('.pick')?.click(); });
+  dlg.addEventListener('close', () => dlg.remove());
+  draw();
+  dlg.showModal();
+  el('picks').querySelector('.pick.on')?.scrollIntoView({ block: 'center' });
+  el('q').focus();
+}
+
 const listActions = {
   add(b) { (ctx.doc[b.dataset.list] ??= []).push(LISTS[b.dataset.list].blank()); ctx.touch(); renderList(b.dataset.list); ctx.update?.(); },
   remove(b) { ctx.doc[b.dataset.list].splice(+b.dataset.i, 1); ctx.touch(); renderList(b.dataset.list); ctx.update?.(); },
@@ -1337,6 +1386,7 @@ function recipeView(id) {
         r.water = { ...r.water, acid: { type: r.water?.acid?.type || 'lactic88', ml: +btn.dataset.ml } };
         ctx.touch(); drawWater(); update();
       },
+      'pick-style': () => styleDialog(r, C.recipeStats(r, equipFor(r)), () => { ctx.touch(); update(); $('[data-act="pick-style"]')?.focus(); }),
       'add-hop': () => hopDialog(r, null, () => { ctx.touch(); renderList('hops'); update(); }),
       'edit-hop': btn => hopDialog(r, +btn.dataset.i, () => { ctx.touch(); renderList('hops'); update(); }),
       'add-yeast': () => yeastDialog(r, null, () => { ctx.touch(); renderList('yeasts'); update(); }),
@@ -1400,7 +1450,9 @@ function recipeView(id) {
     </section>
     <section class="gauges" id="gauges" aria-label="Recipe numbers"></section>
     <section class="card"><div class="sec-head"><h2>Batch</h2></div><div class="row">
-      ${field({ label: 'Style', cls: 'w-name', list: 'dl-style' }, 'style', r.style)}
+      <div class="fld w-name"><span id="style-lbl">Style</span>
+        <button type="button" class="pick-field" data-act="pick-style" aria-haspopup="dialog" aria-labelledby="style-lbl style-val"><span id="style-val"></span>
+          <svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       ${field({ label: 'Batch L', num: 1 }, 'batchSize', r.batchSize)}
       ${field({ label: 'Boil min', num: 1 }, 'boilTime', r.boilTime)}
       ${field({ label: 'Efficiency %', num: 1 }, 'efficiency', r.efficiency)}
@@ -1453,6 +1505,8 @@ function recipeView(id) {
     const s = C.recipeStats(r, eq);
     const st = findStyle(r.style);
     $('#hero-over').textContent = `${r.style || 'No style set'} · ${n(+r.batchSize, 0)} L`;
+    $('#style-val').textContent = r.style ? `${st ? st.code + ' · ' : ''}${r.style}` : 'Choose a style';
+    $('#style-val').classList.toggle('unset', !r.style);
     const status = statusOf(r);
     const [stampCls, stampText] = STATUS_PILL[status];
     $('#status-toggle').innerHTML = `<button type="button" class="pill status-stamp ${stampCls}" data-act="status-menu" aria-haspopup="dialog" aria-label="Status: ${stampText}. Press to change it">${stampText}<svg viewBox="0 0 10 6" width="9" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
@@ -2956,13 +3010,7 @@ timer.on((kind, payload) => {
   ctx.timer?.(kind);
 });
 
-function datalists() {
-  const dl = (id, items) => `<datalist id="${id}">${items.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist>`;
-  document.body.insertAdjacentHTML('beforeend', dl('dl-style', STYLES));
-}
-
 store.init();
-datalists();
 if (native) pickSelects(); // Gyle's own popup for every <select>, in place of the phone's own list
 let lastSynced = false, wasDemo = store.demo;
 store.on(() => {
