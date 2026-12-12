@@ -211,7 +211,7 @@ notification. The countdown survives a reload and keeps running while you use ot
 parts of the app. While the timer runs, the browser tab title shows the time left and the step.
 
 The steps of a brew log are in two cards: **Brew day**, which ends with the yeast pitch, and
-**After brew day**, which holds the fermentation steps, the dry hops and the packaging. Press the
+**Fermentation**, which holds the fermentation steps and the dry hops. Press the
 heading of the Timer card or of a step card to fold it away or to open it. A card folds by itself
 when the status says its part of the brew is over, or when every step in it is ticked. A timer
 that you started stays open.

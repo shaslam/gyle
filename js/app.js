@@ -1629,7 +1629,6 @@ function brewSteps(r, eq) {
   (r.fermentation || []).forEach(f => steps.push(`${f.name}: ${f.temp} °C for ${f.days} days`));
   hops.filter(h => h.use === 'dry hop').forEach(h => steps.push(`Dry hop for ${h.time} days: ${hop(h)}`));
   (r.miscs || []).filter(m => m.use === 'fermentation' || m.use === 'package').forEach(m => steps.push(`Add at ${m.use}: ${m.amount} ${m.unit} ${m.name}`));
-  steps.push(`Package at ${n(+r.carbonation)} vols CO₂. Target FG ${sg(s.fg)}`);
   return steps;
 }
 
@@ -2009,6 +2008,7 @@ function brewView(id) {
   function drawFolds() {
     for (const k of ['day', 'after']) {
       const card = $('#card-' + k), shut = folded(k);
+      if (!card) continue; // a recipe with nothing to do in the fermenter has no second card
       card.classList.toggle('folded', shut);
       card.querySelector('.steps').hidden = shut;
       card.querySelector('.fold-btn').setAttribute('aria-expanded', !shut);
@@ -2156,7 +2156,7 @@ function brewView(id) {
       ${field({ label: 'FG', num: 1, step: 0.001 }, 'measured.fg', b.measured.fg)}
     </div><div id="pva"></div></section>
     <section class="card" id="timer-card"></section>
-    ${[['day', 'Brew day', 0, split], ['after', 'After brew day', split, steps.length]].map(([k, title, from, to]) => `<section class="card" id="card-${k}">${foldHead(k, title, '', true)}
+    ${[['day', 'Brew day', 0, split], ['after', 'Fermentation', split, steps.length]].filter(x => x[3] > x[2]).map(([k, title, from, to]) => `<section class="card" id="card-${k}">${foldHead(k, title, '', true)}
       <ol class="steps">${steps.slice(from, to).map((s, j) => { const i = from + j; return `<li><label for="st-${i}"><input type="checkbox" id="st-${i}" data-p="checklist.s${i}"${b.checklist['s' + i] ? ' checked' : ''}><span>${esc(s)}</span></label></li>`; }).join('')}</ol></section>`).join('')}
     <section class="card" id="sec-device"></section>
     <section class="card" id="sec-readings"></section>
@@ -2321,7 +2321,7 @@ function brewView(id) {
       <tr><th>Into fermenter L</th><td>${n(+r.batchSize)}</td>${diff(m.fermenterVol, +r.batchSize, 1, 0.5)}</tr>
     </tbody></table>`;
     $('#count-day').textContent = `${ticked(0, split)} of ${split} done`;
-    $('#count-after').textContent = `${ticked(split, steps.length)} of ${steps.length - split} done`;
+    if ($('#count-after')) $('#count-after').textContent = `${ticked(split, steps.length)} of ${steps.length - split} done`;
     const c = $('#chart');
     // With hydrometer data, the Hydrometer card has the chart (with these readings as dots).
     const hasDevice = inBeer(b.deviceReadings).length > 1;
@@ -2382,7 +2382,7 @@ function sheetModel(r, eq, b = null) {
   } });
   const list = (from, to) => steps.slice(from, to).map((text, i) => ({ text, done: !!b?.checklist?.['s' + (from + i)] }));
   sections.push({ title: 'Brew day', checklist: list(0, steps.after) });
-  sections.push({ title: 'After brew day', checklist: list(steps.after, steps.length) });
+  if (steps.length > steps.after) sections.push({ title: 'Fermentation steps', checklist: list(steps.after, steps.length) }); // the table above is 'Fermentation'
   sections.push({ title: 'Measurements', table: {
     cols: [{ h: '', w: 0.46 }, { h: 'Plan', w: 0.27, right: 1 }, { h: 'Actual', w: 0.27, right: 1 }],
     rows: [
