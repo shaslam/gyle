@@ -186,7 +186,7 @@ dot, hover over it or select it with the keyboard. Tap a dot to open its brew lo
 ## Brew sheets
 
 **Brew sheet** on a recipe or a brew log opens a sheet for brew day: the targets,
-every ingredient, the water, the brew-day checklist with tick boxes, a plan-and-actual
+every ingredient, the water, the steps for brew day and for after brew day with tick boxes, a plan-and-actual
 table and space for notes. A recipe's sheet has blanks to fill in by hand. A brew log's
 sheet fills in what you measured and ticked.
 
@@ -209,6 +209,12 @@ alert for every hop and kettle addition) and one per whirlpool stand. An alert b
 vibrates the phone, shows a banner in the app and, if you allow it, sends a browser
 notification. The countdown survives a reload and keeps running while you use other
 parts of the app. While the timer runs, the browser tab title shows the time left and the step.
+
+The steps of a brew log are in two cards: **Brew day**, which ends with the yeast pitch, and
+**After brew day**, which holds the fermentation steps, the dry hops and the packaging. Press the
+heading of the Timer card or of a step card to fold it away or to open it. A card folds by itself
+when the status says its part of the brew is over, or when every step in it is ticked. A timer
+that you started stays open.
 
 Browsers stop web pages when the phone is locked, so alerts only fire while the app is
 open: leave "Keep the screen on" ticked on brew day. On iPhone, notifications need the

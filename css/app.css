@@ -282,6 +282,13 @@ input[type="checkbox"] { width: 22px; height: 22px; flex: 0 0 22px; accent-color
 .steps li { border-top: 1.5px dashed var(--line); }
 .steps label { display: flex; gap: 12px; align-items: flex-start; padding: 11px 0; cursor: pointer; }
 .steps input:checked + span { color: var(--muted); text-decoration: line-through; }
+/* A card that folds to its heading (brew page: timer, brew day, after brew day). */
+.fold-head { cursor: pointer; }
+.fold-head h2 { margin-right: auto; }
+.fold-btn { flex: 0 0 34px; height: 30px; margin-right: -9px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.fold-head:hover .fold-btn { color: var(--ink); }
+.fold-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.card.folded > .sec-head { margin-bottom: 0; }
 .chart { width: 100%; max-width: 520px; height: auto; margin-top: 14px; display: block; }
 .chart text { font: 10px var(--font-mono); fill: var(--muted); }
 .chart .axis { stroke: var(--line); stroke-width: 1; }

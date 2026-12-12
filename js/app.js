@@ -1625,6 +1625,7 @@ function brewSteps(r, eq) {
   hops.filter(h => h.use === 'whirlpool').forEach(h => steps.push(`Whirlpool at ${h.temp ?? 80} °C for ${h.time} min: ${hop(h)}`));
   steps.push(`Chill and transfer ${n(+r.batchSize, 0)} L to the fermenter. Target OG ${sg(s.og)}`);
   if (r.yeasts?.length) steps.push(`Pitch ${r.yeasts.map(y => y.name).filter(Boolean).join(' + ')}`);
+  steps.after = steps.length; // the steps from here on come after brew day. A tick is kept by position in the whole list
   (r.fermentation || []).forEach(f => steps.push(`${f.name}: ${f.temp} °C for ${f.days} days`));
   hops.filter(h => h.use === 'dry hop').forEach(h => steps.push(`Dry hop for ${h.time} days: ${hop(h)}`));
   (r.miscs || []).filter(m => m.use === 'fermentation' || m.use === 'package').forEach(m => steps.push(`Add at ${m.use}: ${m.amount} ${m.unit} ${m.name}`));
@@ -1915,6 +1916,11 @@ function notesToTimeline(id, b) {
   return true;
 }
 
+// A card that folds to its heading. A press anywhere on the heading folds or opens the card.
+const foldHead = (k, title, count, open) => `<div class="sec-head fold-head" data-act="fold" data-k="${k}"><h2>${title}</h2><span class="count" id="count-${k}">${count}</span>
+  <button type="button" class="fold-btn" aria-expanded="${open}" aria-label="${title}"><svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`;
+const foldChoice = {}; // '<brew id>:<card>' -> folded, for a card that the brewer folded or opened by hand. Kept until the page reloads
+
 function brewView(id) {
   const b = store.get('brews', id);
   if (!b) return notFound('brew', '#brews');
@@ -1948,6 +1954,7 @@ function brewView(id) {
     ref: () => store.get('brews', id),
     change(t) {
       if (t.id === 't-wake') timer.setWake(t.checked);
+      else if (t.dataset.p === 'status') { for (const k of FOLDS) delete foldChoice[`${id}:${k}`]; autoFold(); drawFolds(); }
       else if (t.id === 'dev-pick') {
         if (t.value) b.deviceId = t.value; else delete b.deviceId;
         deviceMsg = '';
@@ -1985,6 +1992,31 @@ function brewView(id) {
     },
   });
   const segs = timerSegments(r);
+
+  // The timer and the two step lists fold away when their part of the brew is over, so a brewer who
+  // comes back to add notes does not scroll past them. "Over" comes from the status, or from a
+  // list with every step ticked. It is worked out when the page opens and when the status changes,
+  // not on each tick, so a card does not close under a finger.
+  const FOLDS = ['timer', 'day', 'after'], split = steps.after, auto = {};
+  const ticked = (from, to) => steps.slice(from, to).filter((_, i) => b.checklist['s' + (from + i)]).length;
+  function autoFold() {
+    const st = timer.state, timing = st?.brewId === id && st.started && !st.done;
+    auto.day = ['fermenting', 'conditioning', 'packaged', 'finished'].includes(b.status) || ticked(0, split) === split;
+    auto.after = ['packaged', 'finished'].includes(b.status) || ticked(split, steps.length) === steps.length - split;
+    auto.timer = auto.day && !timing;
+  }
+  const folded = k => foldChoice[`${id}:${k}`] ?? auto[k];
+  function drawFolds() {
+    for (const k of ['day', 'after']) {
+      const card = $('#card-' + k), shut = folded(k);
+      card.classList.toggle('folded', shut);
+      card.querySelector('.steps').hidden = shut;
+      card.querySelector('.fold-btn').setAttribute('aria-expanded', !shut);
+    }
+    drawTimer();
+  }
+  ctx.actions.fold = head => { const k = head.dataset.k; foldChoice[`${id}:${k}`] = !folded(k); drawFolds(); $(`[data-k="${k}"] .fold-btn`)?.focus(); };
+  autoFold();
 
   function drawRating() {
     const el = $('#rate'), rating = ratingOf(b), hex = C.srmToHex(plan.srm);
@@ -2057,9 +2089,13 @@ function brewView(id) {
     lastLevel = -1;
     const el = $('#timer-card');
     if (!el) return;
-    const head = state => `<div class="sec-head"><h2>Timer</h2><span class="count">${state}</span></div>`;
-    if (!segs.length) { el.innerHTML = head('') + '<p class="hint">This recipe has no timed steps.</p>'; return; }
+    const shut = folded('timer');
+    const head = state => foldHead('timer', 'Timer', state, !shut);
+    const word = st => (timer.running ? 'running' : st.done ? 'finished' : st.started ? 'paused' : 'ready');
+    el.classList.toggle('folded', shut);
     let st = timer.state;
+    if (shut) { el.innerHTML = head(st?.brewId === id && st.started ? word(st) : ''); return; } // a folded timer stays as it is: it is not loaded for this brew
+    if (!segs.length) { el.innerHTML = head('') + '<p class="hint">This recipe has no timed steps.</p>'; return; }
     if (st && st.brewId !== id && st.started && !st.done) {
       el.innerHTML = head('in use') + `<p class="hint">The timer is running for ${esc(st.brewName)}.</p><div class="foot-actions"><button type="button" class="btn" data-act="t-take">Use it for this brew instead</button></div>`;
       return;
@@ -2068,7 +2104,7 @@ function brewView(id) {
     const seg = st.segments[st.seg], running = timer.running;
     const allowed = timer.notifyStatus(), canAsk = allowed === 'default' || (native && allowed === 'denied');
     const note = { granted: 'Notifications are on.', denied: native ? 'Notifications are off for Gyle. The timer will still beep and show an alert here.' : 'Notifications are blocked for this site in your browser settings. The timer will still beep and show an alert here.', unsupported: 'This browser cannot show notifications here. The timer will still beep and show an alert on screen.' }[allowed];
-    el.innerHTML = head(running ? 'running' : st.done ? 'finished' : st.started ? 'paused' : 'ready') + `
+    el.innerHTML = head(word(st)) + `
       <div class="segs">${st.segments.map((x, i) => `<button type="button" class="seg${i === st.seg ? ' on' : ''}" data-act="t-seg" data-i="${i}"${i === st.seg ? ' aria-current="step"' : ''}>${esc(x.name)} <b>${x.min}</b></button>`).join('')}</div>
       <div class="t-face${running ? ' run' : ''}"><div class="t-glass" id="t-glass"></div><div class="t-read"><output class="t-time" id="t-time"></output><div class="t-next" id="t-next"></div></div></div>
       <div class="actions">
@@ -2120,8 +2156,8 @@ function brewView(id) {
       ${field({ label: 'FG', num: 1, step: 0.001 }, 'measured.fg', b.measured.fg)}
     </div><div id="pva"></div></section>
     <section class="card" id="timer-card"></section>
-    <section class="card"><div class="sec-head"><h2>Brew day</h2><span class="count" id="done-count"></span></div>
-      <ol class="steps">${steps.map((s, i) => `<li><label for="st-${i}"><input type="checkbox" id="st-${i}" data-p="checklist.s${i}"${b.checklist['s' + i] ? ' checked' : ''}><span>${esc(s)}</span></label></li>`).join('')}</ol></section>
+    ${[['day', 'Brew day', 0, split], ['after', 'After brew day', split, steps.length]].map(([k, title, from, to]) => `<section class="card" id="card-${k}">${foldHead(k, title, '', true)}
+      <ol class="steps">${steps.slice(from, to).map((s, j) => { const i = from + j; return `<li><label for="st-${i}"><input type="checkbox" id="st-${i}" data-p="checklist.s${i}"${b.checklist['s' + i] ? ' checked' : ''}><span>${esc(s)}</span></label></li>`; }).join('')}</ol></section>`).join('')}
     <section class="card" id="sec-device"></section>
     <section class="card" id="sec-readings"></section>
     <section class="card" id="sec-timeline"></section>
@@ -2284,7 +2320,8 @@ function brewView(id) {
       <tr><th>Efficiency %</th><td>${n(+r.efficiency, 0)}</td>${diff(eff ?? NaN, +r.efficiency, 0, 3)}</tr>
       <tr><th>Into fermenter L</th><td>${n(+r.batchSize)}</td>${diff(m.fermenterVol, +r.batchSize, 1, 0.5)}</tr>
     </tbody></table>`;
-    $('#done-count').textContent = `${steps.filter((_, i) => b.checklist['s' + i]).length} of ${steps.length} done`;
+    $('#count-day').textContent = `${ticked(0, split)} of ${split} done`;
+    $('#count-after').textContent = `${ticked(split, steps.length)} of ${steps.length - split} done`;
     const c = $('#chart');
     // With hydrometer data, the Hydrometer card has the chart (with these readings as dots).
     const hasDevice = inBeer(b.deviceReadings).length > 1;
@@ -2293,7 +2330,7 @@ function brewView(id) {
     saveState('brews', id);
   }
   update();
-  drawTimer();
+  drawFolds();
   drawDevice();
   // While a brew is fermenting, pull new hydrometer readings each time its log is opened.
   if (devicesList().some(d => d.id === b.deviceId) && ['fermenting', 'conditioning'].includes(b.status)) fetchDevice(true);
@@ -2343,7 +2380,9 @@ function sheetModel(r, eq, b = null) {
     cols: [{ h: 'Name', w: 0.4 }, { h: 'Type', w: 0.18 }, { h: 'When', w: 0.24 }, { h: 'Amount', w: 0.18, right: 1 }],
     rows: r.miscs.map(x => [x.name, x.type || 'other', miscWhen({ ...x, type: '' }), `${x.amount} ${x.unit === 'each' ? '' : x.unit}`.trim()]),
   } });
-  sections.push({ title: 'Brew day', checklist: steps.map((text, i) => ({ text, done: !!b?.checklist?.['s' + i] })) });
+  const list = (from, to) => steps.slice(from, to).map((text, i) => ({ text, done: !!b?.checklist?.['s' + (from + i)] }));
+  sections.push({ title: 'Brew day', checklist: list(0, steps.after) });
+  sections.push({ title: 'After brew day', checklist: list(steps.after, steps.length) });
   sections.push({ title: 'Measurements', table: {
     cols: [{ h: '', w: 0.46 }, { h: 'Plan', w: 0.27, right: 1 }, { h: 'Actual', w: 0.27, right: 1 }],
     rows: [
