@@ -171,8 +171,8 @@ recipe it was based on.
 
 ## Library
 
-The **Library** tab holds 216 reference recipes that breweries, maltsters and brewing bodies
-published for brewers. You cannot change a library recipe. To brew one, open it and press
+The **Library** tab holds 228 reference recipes that breweries, maltsters, a homebrew shop and
+brewing bodies published for brewers. You cannot change a library recipe. To brew one, open it and press
 **Copy to my recipes**. The copy is an ordinary recipe: scale it to your equipment with
 **Scale recipe to fit**, change it, and brew from it. The copy says which library recipe it
 came from, and its notes hold the source, the figures of the source, and what Gyle filled in.
@@ -187,6 +187,7 @@ looks through all of them.
 | Sierra Nevada, sierranevada.com | Pale Ale |
 | Crisp Malt, crispmalt.com | 29, most of them British styles: bitters, milds, porters, stouts, and some lagers |
 | Castle Malting, castlemalting.com | 43, most of them Belgian styles |
+| The Malt Miller, kit pages of themaltmiller.co.uk | 12: Russian River Blind Pig IPA, Elusive Oregon Trail and Endor, Fyne Ales Jarl, Oakham Green Devil IPA, Thornbridge Jaipur, Verdant Lightbulb and Sundialer, Sureshot Milson, Northern Monk Faith, a Hoegaarden clone, and a wheat beer by The Oyster Boys |
 | American Homebrewers Association, free recipe pages | 119: four brewery recipes (Fuller's Chiswick Bitter, Ruddles Best Bitter, Bell's Two Hearted Ale, Left Hand Milk Stout) and 115 recipes by homebrewers, competition winners and clone recipes |
 
 Everything is metric. Each library page shows two columns of numbers: what the source states
@@ -200,6 +201,13 @@ gives percentages. Malt colours and potentials are typical values. Check them wh
 Crisp Malt and Castle Malting write their recipes for a brewery, for 1,630 and 100 litres.
 Gyle scaled them to 20 litres at 72 % efficiency. A brewery gets more bitterness from its
 hops than a homebrewer does, so add hops to the copy if you want the bitterness of the source.
+
+The Malt Miller sells its recipes as kits. Its pages name the malts of a recipe but give no
+weight for each one. In those twelve recipes the split between the malts is a guess by Gyle,
+with typical shares for the style. It is not the malt bill of the brewery. The hop weights,
+the mash, the yeast and the gravities are from the page. If you have the kit or the book
+The Modern Homebrewer, put the true malt weights into your copy. Jaipur has one malt, so its
+malt bill is the one on the page, but the weights of its four whole hops are a guess.
 
 A script read the 115 association recipes from the pages. It kept a recipe only when it
 understood every malt, hop and yeast line. It did not copy the descriptions and the brewing

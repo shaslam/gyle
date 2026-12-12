@@ -3001,7 +3001,7 @@ function libraryView(id) {
   const tool = (act, name) => `<button type="button" class="tool-btn" data-act="${act}">${icon(name)}</button>`;
   view.innerHTML = `
     <div class="page-head"><h1>Library</h1></div>
-    <p class="hint on-wall lib-intro">${all.length} recipes from breweries, maltsters and the American Homebrewers Association. To brew one, open it and copy it to your recipes.</p>
+    <p class="hint on-wall lib-intro">${all.length} recipes from breweries, maltsters, a homebrew shop and the American Homebrewers Association. To brew one, open it and copy it to your recipes.</p>
     <div class="list-tools">
       ${tool('find', 'search')}${tool('filter', 'filter')}
       <label class="find" id="find" for="q"${libQ ? '' : ' hidden'}><span class="sr">Search by beer, brewery or style</span><input id="q" type="search" placeholder="Beer, brewery or style" value="${esc(libQ)}"></label>

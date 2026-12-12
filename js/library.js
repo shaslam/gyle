@@ -23,6 +23,9 @@
 // loadLibrary() reads only when a person opens the Library, so that the app starts fast. That set
 // was converted by a script. Its extra rules are at the top of that file.
 //
+// The Malt Miller's pages give no weight for each malt. Its recipes have a malt split that is Gyle's
+// guess, and the first line of that source's `filled` list says so. Keep that line.
+//
 // A source with `plain: true` is not a brewery: its recipes keep their own name in a copy.
 //
 // DIY Dog data: the `punkapi-db` package 2.6.0 (MIT licence, Sam Mason), which holds BrewDog's
@@ -93,6 +96,19 @@ export const LIBRARY_SOURCES = {
       'The yeast attenuation is set so that Gyle\'s FG matches the page.',
       'Gyle shows one mash step and one fermentation step. Where the page gives no fermentation time, Gyle uses 14 days.',
       'The style is Gyle\'s reading of the name and of the category on the page.',
+    ],
+  },
+  maltmiller: {
+    name: 'themaltmiller.co.uk', by: 'The Malt Miller', url: 'https://www.themaltmiller.co.uk/product-category/ingredients/recipes/all-grain-recipes/',
+    about: 'The Malt Miller, a homebrew shop in Swindon, sells these recipes as kits. Some came from the brewery for the book The Modern Homebrewer (CAMRA). Others are the shop\'s own work, most of them made with the brewery.',
+    filled: [
+      'The page names the malts of a recipe but gives no weight for each one. The split between the malts is Gyle\'s guess, with typical shares for the style. It is not the malt bill of the brewery. The true weights are on the bags of the kit and, for the book recipes, in the book.',
+      'Where the page gives the total weight of the grain, Gyle uses it and sets the efficiency so that the OG matches. Where the page gives none, Gyle works out the weight from the OG and from the efficiency on the page (75 % when the page gives none).',
+      'Hop weights and times are from the page. The alpha acids are typical values, and so are the colours and potentials of the malts.',
+      'Gyle counts the bitterness of a hop stand in its own way, so its IBU can be far from the IBU on the page.',
+      'Where the page gives no fermentation time, Gyle uses 14 days in all.',
+      'The yeast attenuation is set so that Gyle\'s FG matches the page.',
+      'Read the page before you brew: its directions on water, dry hops and the cold crash are longer than the notes here.',
     ],
   },
 };

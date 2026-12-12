@@ -12,6 +12,9 @@
 //   recipe only when it understood every malt, hop and yeast line, and when the OG of the page is
 //   reached with an efficiency from 55 to 85 %. It left out meads, ciders and the pages for members.
 //   The descriptions and the directions of those pages are not copied here: follow the link.
+// - The Malt Miller: twelve kit pages that Stuart saved by hand (the shop stops automated
+//   requests). These entries were written by hand from the facts of each page. The pages name the
+//   malts but give no weight for each one, so the split between the malts is Gyle's guess.
 // - Malt colours and potentials are typical values, from memory. So is the alpha acid of a hop
 //   when the source gives none.
 
@@ -1702,5 +1705,113 @@ export const MORE = {
     miscs: [],
     mash: [{ name: 'Saccharification', temp: 67, time: 60 }], fermentation: [{ name: 'Primary', temp: 21, days: 14 }],
     lib: { src: 'ahafree', url: 'https://homebrewersassociation.org/homebrew-recipe/mashing-pumpkins-spiced-saison/', brewery: 'American Homebrewers Association', place: 'Boulder, Colorado', about: 'A medal winner at the National Homebrew Competition of 2009.', stated: { og: 1.08 }, twist: 'Also in the ingredient list: 0.45 kg Libby\'s 100% pumpkin (in mash); 5 whole cloves (10 min); 3 cinnamon sticks (10 min); 3 T. (44 mL) nutmeg (10 min).', filled: ['The page gives no final gravity. Gyle uses 75 % attenuation.'] },
+  },
+  'mm-blind-pig-ipa': {
+    name: 'Blind Pig IPA', style: 'American IPA', batchSize: 20, boilTime: 60, efficiency: 71, carbonation: 2.4,
+    fermentables: [f('Extra Pale Ale Malt', 4.72, 1.037, 3), f('Wheat Malt', 0.26, 1.038, 4), f('Dextrin Malt', 0.26, 1.033, 4)],
+    hops: [h('Chinook', 13, 28, 'boil', 60), h('Cascade', 6.5, 14, 'boil', 15), h('Centennial', 10, 28, 'boil', 15), h('Amarillo', 9, 11, 'whirlpool', 20, { temp: 80 }), h('Cascade', 6.5, 21, 'whirlpool', 20, { temp: 80 }), h('Centennial', 10, 21, 'whirlpool', 20, { temp: 80 }), h('Crystal', 4, 14, 'whirlpool', 20, { temp: 80 }), h('Simcoe', 13, 22, 'whirlpool', 20, { temp: 80 }), h('Amarillo', 9, 53, 'dry hop', 3), h('Centennial', 10, 28, 'dry hop', 3), h('Citra', 12.5, 28, 'dry hop', 3), h('Chinook', 13, 11, 'dry hop', 3), h('Crystal', 4, 20, 'dry hop', 3), h('Nectaron', 11, 4, 'dry hop', 3)],
+    yeasts: [y('WLP001 California Ale', 'White Labs', 84, 'liquid')],
+    miscs: [],
+    mash: [{ name: 'Saccharification', temp: 68.8, time: 60 }, { name: 'Mash out', temp: 75, time: 10 }], fermentation: [{ name: 'Primary', temp: 20, days: 14 }],
+    lib: { src: 'maltmiller', url: 'https://www.themaltmiller.co.uk/product/russian-river-brewing-co-blind-pig-ipa/', brewery: 'Russian River Brewing', place: 'Santa Rosa, California', about: 'A dry West Coast IPA with no crystal malt. Recipe from the brewery for the book The Modern Homebrewer.', stated: { og: 1.057, fg: 1.009, abv: 6.25, ibu: 60 }, twist: 'Water: more sulphate than chloride, with sulphate up to 300 ppm and chloride near 50 ppm. Mash pH 5.35 to 5.45. Russian River mashes for 30 minutes, makes an iodine test, then goes to 75 to 77 °C. Add yeast nutrient. Pitch at 18 to 19 °C. The page recommends WLP001, and the kit has no yeast. Take out the hop trub after three days if you can.' },
+  },
+  'mm-oregon-trail-2024': {
+    name: 'Oregon Trail (2024)', style: 'American IPA', batchSize: 20, boilTime: 60, efficiency: 75, carbonation: 2.4,
+    fermentables: [f('Low Colour Maris Otter', 3.89, 1.038, 3.5), f('Rye Malt', 0.31, 1.035, 6), f('Caramalt', 0.22, 1.034, 30)],
+    hops: [h('Magnum', 13, 15, 'boil', 60), h('Chinook', 13, 12.5, 'boil', 15), h('Chinook', 13, 20, 'boil', 5), h('Chinook', 13, 20, 'boil', 0), h('Citra', 12.5, 60, 'boil', 0), h('Simcoe', 13, 60, 'dry hop', 3), h('Columbus', 15, 60, 'dry hop', 3), h('Mosaic', 12, 20, 'dry hop', 3)],
+    yeasts: [y('SafAle US-05', 'Fermentis', 85, 'dry')],
+    miscs: [],
+    mash: [{ name: 'Saccharification', temp: 67, time: 60 }], fermentation: [{ name: 'Primary', temp: 19, days: 7 }],
+    lib: { src: 'maltmiller', url: 'https://www.themaltmiller.co.uk/product/elusive-brewing-oregon-trail-2024/', brewery: 'Elusive Brewing', place: 'Finchampstead, Berkshire', about: 'A West Coast IPA, in its version of 2024. Recipe from the brewery for the book The Modern Homebrewer.', stated: { og: 1.052, fg: 1.008, abv: 5.8, ibu: 60 }, twist: 'Water: 200 ppm sulphate and 50 ppm chloride. Ferment for 7 days until the gravity is stable, then dry hop.', filled: ['The page gives no time for the dry hops. Gyle uses 3 days.', 'Gyle counts no bitterness for hops at 0 minutes, so its IBU is lower than the IBU on the page.'] },
+  },
+  'mm-endor': {
+    name: 'Endor', style: 'Belgian Pale Ale', batchSize: 23, boilTime: 60, efficiency: 80, carbonation: 2.4,
+    fermentables: [f('Golden Promise', 2.82, 1.038, 5), f('Malted Oats', 0.71, 1.033, 4), f('Wheat Malt', 0.47, 1.038, 4), f('Jumbo Oat Flakes', 0.47, 1.033, 2), f('Chit Malt', 0.24, 1.035, 3)],
+    hops: [h('Superdelic', 10, 68, 'whirlpool', 30, { temp: 75 }), h('Superdelic', 10, 34, 'dry hop', 14), h('Nelson Sauvin', 12, 100, 'dry hop', 2), h('Superdelic', 10, 34, 'dry hop', 2)],
+    yeasts: [y('WHC Belgian Haze', 'WHC Lab', 74, 'dry')],
+    miscs: [{ name: 'ProMix nutrient and finings', type: 'other', amount: 1, unit: 'each', use: 'boil', time: 5 }],
+    mash: [{ name: 'Saccharification', temp: 68, time: 60 }], fermentation: [{ name: 'Primary', temp: 20, days: 14 }],
+    lib: { src: 'maltmiller', url: 'https://www.themaltmiller.co.uk/product/endor-elusive-brewing-new-zealand-hazy-belgian-pale-ale-all-grain-kit/', brewery: 'Elusive Brewing', place: 'Finchampstead, Berkshire', about: 'A hazy Belgian pale ale with New Zealand hops and no hops in the boil. The shop designed it with Andy Parker of Elusive.', stated: { og: 1.05, fg: 1.013, abv: 4.5, ibu: 9 }, twist: 'There are no hops in the boil. 34 g of Superdelic goes into the fermenter while the wort runs in. Pitch near 21 °C and ferment near 20 °C. A warmer fermentation gives more yeast character. When the gravity is stable, cool to 14 °C for a day, take off the yeast if you can, then dry hop for 48 hours. Cold crash near 1 °C. The kit has two packets of yeast.', filled: ['The 34 g of Superdelic that goes into the fermenter with the wort is shown as a dry hop of 14 days.'] },
+  },
+  'mm-jarl': {
+    name: 'Jarl', style: 'British Golden Ale', batchSize: 20, boilTime: 60, efficiency: 75, carbonation: 2.2,
+    fermentables: [f('Extra Pale Malt', 3.04, 1.037, 3), f('Torrified Wheat', 0.26, 1.035, 3)],
+    hops: [h('Citra', 12.5, 10, 'first wort', 60, { form: 'leaf' }), h('Citra', 12.5, 10, 'boil', 30, { form: 'leaf' }), h('Citra', 12.5, 150, 'whirlpool', 20, { temp: 95, form: 'leaf' })],
+    yeasts: [y('1728 Scottish Ale', 'Wyeast', 76, 'liquid')],
+    miscs: [],
+    mash: [{ name: 'Saccharification', temp: 66, time: 60 }], fermentation: [{ name: 'Primary', temp: 23, days: 14 }],
+    lib: { src: 'maltmiller', url: 'https://www.themaltmiller.co.uk/product/fyne-ales-jarl/', brewery: 'Fyne Ales', place: 'Cairndow, Argyll', about: 'A pale session ale with Citra as its only hop. Recipe from the brewery for the book The Modern Homebrewer.', stated: { og: 1.038, fg: 1.009, abv: 3.8, ibu: 25 }, twist: 'Water: chloride to sulphate 2:1, and 100 to 150 ppm calcium. Pitch at 20 °C and let it rise to 23 °C. The yeast is not in the kit: the page offers Wyeast 1728 or Mangrove Jack\'s M15. The kit has whole Citra hops.', filled: ['The page says "post boil" for the hop stand of 20 minutes. Gyle uses 95 °C.', 'Gyle counts the bitterness of the 150 g of Citra in the hop stand, so its IBU is far above the IBU on the page.'] },
+  },
+  'mm-hoegaarden-white-clone': {
+    name: 'Hoegaarden White clone', style: 'Witbier', batchSize: 23, boilTime: 60, efficiency: 71, carbonation: 2.6,
+    fermentables: [f('Pilsner Malt', 2.55, 1.037, 3), f('Wheat Malt', 1.27, 1.038, 4), f('Torrified Wheat', 1.02, 1.035, 3), f('Jumbo Oat Flakes', 0.26, 1.033, 2)],
+    hops: [h('East Kent Goldings', 5, 20, 'boil', 60), h('Saaz', 3.5, 17, 'boil', 15)],
+    yeasts: [y('WHC Belgian Haze', 'WHC Lab', 77, 'dry')],
+    miscs: [{ name: 'Oat husks', type: 'other', amount: 200, unit: 'g', use: 'mash' }, { name: 'Orange peel', type: 'spice', amount: 9, unit: 'g', use: 'boil', time: 10 }, { name: 'Coriander seed', type: 'spice', amount: 5, unit: 'g', use: 'boil', time: 10 }],
+    mash: [{ name: 'Saccharification', temp: 67, time: 60 }, { name: 'Mash out', temp: 75, time: 10 }], fermentation: [{ name: 'Primary', temp: 20, days: 14 }],
+    lib: { src: 'maltmiller', url: 'https://www.themaltmiller.co.uk/product/hoegaarden-white-clone-belgian-wit/', brewery: 'The Malt Miller', place: 'Swindon, Wiltshire', about: 'The shop\'s own clone of Hoegaarden White, with orange peel and coriander. It is not a recipe from the brewery.', stated: { og: 1.048, fg: 1.011, abv: 4.9, ibu: 15 }, twist: 'Crack the coriander seeds. The oat husks help against a stuck mash. Ferment at 18 to 22 °C. At a stable final gravity, go 2 °C warmer for 24 to 48 hours, then cold crash near 4 °C. The page wrote the recipe for a Grainfather.', filled: ['The page gives no weight with the two hop additions. Each hop has one addition, so Gyle uses the weights of the kit list.'] },
+  },
+  'mm-milson': {
+    name: 'Milson', style: 'Hazy Pale Ale', batchSize: 23, boilTime: 35, efficiency: 80, carbonation: 2.5,
+    fermentables: [f('Extra Pale Malt', 3.16, 1.037, 3), f('Flaked Torrefied Oats', 0.77, 1.033, 2), f('Wheat Malt', 0.51, 1.038, 4), f('Spelt Malt', 0.41, 1.037, 5), f('Chit Malt', 0.26, 1.035, 3)],
+    hops: [h('Rakau', 10.5, 5, 'boil', 35), h('Rakau', 10.5, 35, 'whirlpool', 30, { temp: 80 }), h('Galaxy', 14, 76, 'dry hop', 2), h('Citra', 12.5, 76, 'dry hop', 2), h('Mosaic', 12, 115, 'dry hop', 2)],
+    yeasts: [y('WHC Saturated', 'WHC Lab', 74, 'dry')],
+    miscs: [],
+    mash: [{ name: 'Saccharification', temp: 68, time: 60 }, { name: 'Mash out', temp: 76, time: 10 }], fermentation: [{ name: 'Primary', temp: 18, days: 1 }, { name: 'Primary', temp: 20, days: 13 }],
+    lib: { src: 'maltmiller', url: 'https://www.themaltmiller.co.uk/product/milson-sureshot-brewing-hazy-pale-all-grain-recipe-kit/', brewery: 'Sureshot Brewing', place: 'Manchester', about: 'A hazy pale ale. The shop brewed it with Sureshot for its Brew With Us videos.', stated: { og: 1.054, fg: 1.014, abv: 5.2, ibu: 28 }, twist: 'Sureshot\'s water: calcium 168, sulphate 133, chloride 203, carbonate 44 and magnesium 2 ppm, with lactic acid for a mash pH of 5.2. Ferment at 18 °C for 24 hours, then at 20 °C. After the fermentation, cool to 16 °C, take off the yeast if you can, dry hop for 48 hours and rouse the hops after 24. Then cold crash for 48 to 72 hours. Final pH about 4.3. Carbonation 2.5 volumes. About 16 days from brew day to package.', filled: ['The method names the dry hops with no weights. Gyle uses the weights of the kit list.'] },
+  },
+  'mm-faith': {
+    name: 'Faith', style: 'Hazy Pale Ale', batchSize: 23, boilTime: 60, efficiency: 75, carbonation: 2.4,
+    fermentables: [f('Super Pale Malt', 3.39, 1.037, 3), f('Naked Oat Malt', 0.48, 1.035, 4), f('Oat Flakes', 0.48, 1.033, 2), f('Wheat Malt', 0.48, 1.038, 4)],
+    hops: [h('Magnum', 13, 5, 'boil', 60), h('Columbus', 15, 20, 'whirlpool', 30, { temp: 80 }), h('Citra', 12.5, 55, 'whirlpool', 30, { temp: 80 }), h('Mosaic', 12, 48, 'dry hop', 2), h('Citra', 12.5, 120, 'dry hop', 2)],
+    yeasts: [y('WLP066 London Fog', 'White Labs', 81, 'liquid')],
+    miscs: [],
+    mash: [{ name: 'Saccharification', temp: 66, time: 60 }, { name: 'Mash out', temp: 75, time: 10 }], fermentation: [{ name: 'Primary', temp: 18, days: 2 }, { name: 'Primary', temp: 20, days: 12 }],
+    lib: { src: 'maltmiller', url: 'https://www.themaltmiller.co.uk/product/northern-monk-faith-hazy-pale-ale-all-grain-recipe-kit/', brewery: 'Northern Monk', place: 'Leeds', about: 'A hazy pale ale. This is the shop\'s version, which the team at Northern Monk tasted.', stated: { og: 1.048, fg: 1.009, abv: 5.1, ibu: 21 }, twist: 'The mash of the brewery: mash in at 45 °C, heat at once to 72 °C and hold for 25 to 30 minutes. Pitch at 18 °C and go to 20 °C when the fermentation started. When the gravity is stable for 48 hours, hold 16 °C for two days, then dry hop for about 48 hours. Wait for a stable gravity again before the cold crash near 2 °C. London Fog is the yeast of the brewery. The page also offers two packets of WHC Haze Heaven. Carbonation about 2.4 volumes.', filled: ['Gyle shows the simple mash of the page, not the mash of the brewery.'] },
+  },
+  'mm-green-devil-ipa': {
+    name: 'Green Devil IPA', style: 'American IPA', batchSize: 20, boilTime: 60, efficiency: 61, carbonation: 2.4,
+    fermentables: [f('Low Colour Maris Otter', 5.56, 1.038, 3.5), f('Wheat Malt', 0.29, 1.038, 4)],
+    hops: [h('Citra', 12.5, 9.4, 'boil', 60, { form: 'leaf' }), h('Citra', 12.5, 9.4, 'boil', 60), h('Citra', 12.5, 9.4, 'boil', 30, { form: 'leaf' }), h('Citra', 12.5, 9.4, 'boil', 30), h('Citra', 12.5, 18.8, 'boil', 5, { form: 'leaf' }), h('Citra', 12.5, 28.2, 'boil', 5), h('Citra', 12.5, 56.4, 'whirlpool', 20, { temp: 95, form: 'leaf' }), h('Citra', 12.5, 37.6, 'whirlpool', 15, { temp: 72, form: 'leaf' }), h('Citra', 12.5, 20.4, 'dry hop', 2)],
+    yeasts: [y('LalBrew Nottingham', 'Lallemand', 81, 'dry')],
+    miscs: [],
+    mash: [{ name: 'Saccharification', temp: 66, time: 60 }], fermentation: [{ name: 'Primary', temp: 19, days: 12 }, { name: 'Diacetyl rest', temp: 21, days: 2 }],
+    lib: { src: 'maltmiller', url: 'https://www.themaltmiller.co.uk/product/oakham-green-devil-ipa/', brewery: 'Oakham Ales', place: 'Peterborough', about: 'An IPA with Citra as its only hop: in the kettle, in a hop tea and as a dry hop. Recipe from the brewery for the book The Modern Homebrewer.', stated: { og: 1.057, fg: 1.011, abv: 6, ibu: 40 }, twist: 'Oakham treats its water for a mash pH of 5.2 and adds calcium chloride and calcium sulphate for a balanced profile. Pitch at 19 °C and let it rise to 21 °C near the final gravity. Dry hop for 48 hours, then cool to 0 °C. The page says that the kit holds more grain than the book states, because of an error in the book.', filled: ['The page says "post boil" for the hop stand of 20 minutes. Gyle uses 95 °C.', 'Gyle counts the bitterness of the hop stand and of the hop tea, so its IBU is far above the IBU on the page.', 'The hop tea is shown as a hop stand at 72 °C. For the tea, stir 37.6 g of whole Citra for 15 minutes in 1 litre of water at 72 °C, and strain the liquid into the fermenter.'] },
+  },
+  'mm-jaipur': {
+    name: 'Jaipur (keg and can)', style: 'American IPA', batchSize: 23, boilTime: 60, efficiency: 68, carbonation: 2.4,
+    fermentables: [f('Low Colour Maris Otter', 5.87, 1.038, 3.5)],
+    hops: [h('Chinook', 13, 13, 'whirlpool', 45, { temp: 92 }), h('Chinook', 13, 13, 'whirlpool', 20, { temp: 92, form: 'leaf' }), h('Centennial', 10, 13, 'whirlpool', 20, { temp: 92, form: 'leaf' }), h('Cascade', 6.5, 13, 'whirlpool', 20, { temp: 92, form: 'leaf' }), h('Columbus', 15, 13, 'whirlpool', 20, { temp: 92, form: 'leaf' }), h('Simcoe', 13, 13, 'whirlpool', 20, { temp: 92 }), h('Chinook', 13, 39, 'dry hop', 2), h('Centennial', 10, 26, 'dry hop', 2), h('Cascade', 6.5, 13, 'dry hop', 2)],
+    yeasts: [y('WHC LAX', 'WHC Lab', 82, 'dry')],
+    miscs: [{ name: 'Flex hop extract', type: 'other', amount: 3.5, unit: 'ml', use: 'boil', time: 60 }, { name: 'ProMix nutrient and finings', type: 'other', amount: 1, unit: 'each', use: 'boil', time: 10 }],
+    mash: [{ name: 'Saccharification', temp: 65, time: 45 }, { name: 'Mash out', temp: 75, time: 10 }], fermentation: [{ name: 'Primary', temp: 22, days: 14 }],
+    lib: { src: 'maltmiller', url: 'https://www.themaltmiller.co.uk/product/thornbridge-jaipur-ipa-keg-and-can-recipe-kit/', brewery: 'Thornbridge Brewery', place: 'Bakewell, Derbyshire', about: 'The keg and can version of Jaipur. The shop worked it out with Thornbridge for its videos.', stated: { og: 1.055, fg: 1.01, abv: 5.9, ibu: 55 }, twist: 'Water: 350 ppm sulphate and 150 ppm chloride, mash pH 5.3 to 5.5. The hop extract goes in at the start of the boil. Hold the wort at 92 °C: 13 g of Chinook pellets for 5 minutes, a rest of 20 minutes, then the whole hops and the Simcoe for 20 minutes while you stir. This stands in for the hop back of the brewery. Cascade replaces Ahtanum. Pitch at 16 °C and let it rise to 22 °C at most. Dry hop for 48 hours after the yeast is off, then cold crash to 1 °C. The brewery conditions the beer for 12 days. The kit has two packets of yeast. The page wrote the recipe for a Grainfather G40.', filled: ['This recipe has one malt, so its malt bill is the one on the page.', 'The page gives no weights for the four whole hops: they are on the kit bags. 13 g of each is Gyle\'s guess.', 'Gyle counts no bitterness for the hop extract.'] },
+  },
+  'mm-lightbulb': {
+    name: 'Lightbulb', style: 'American Pale Ale', batchSize: 23, boilTime: 60, efficiency: 64, carbonation: 2.4,
+    fermentables: [f('Extra Pale Malt', 3.74, 1.037, 3), f('Vienna Malt', 0.54, 1.036, 8), f('Oat Flakes', 0.54, 1.033, 2), f('Carapils', 0.27, 1.033, 4), f('CaraGold', 0.27, 1.034, 15)],
+    hops: [h('Magnum', 13, 6, 'boil', 60), h('Simcoe', 13, 20, 'boil', 0), h('Centennial', 10, 20, 'boil', 0), h('Simcoe', 13, 80, 'dry hop', 3), h('Centennial', 10, 40, 'dry hop', 3)],
+    yeasts: [y('LalBrew Verdant IPA', 'Lallemand', 76, 'dry')],
+    miscs: [],
+    mash: [{ name: 'Saccharification', temp: 67, time: 60 }], fermentation: [{ name: 'Primary', temp: 18, days: 12 }, { name: 'Diacetyl rest', temp: 22, days: 2 }],
+    lib: { src: 'maltmiller', url: 'https://www.themaltmiller.co.uk/product/verdant-lightbulb-pale-ale/', brewery: 'Verdant Brewing', place: 'Penryn, Cornwall', about: 'An extra pale ale with Simcoe and Centennial. The page says that the recipe was published in Hop & Barley.', stated: { og: 1.045, fg: 1.011, abv: 4.5 }, filled: ['The page gives no IBU, and no time for the dry hops. Gyle uses 3 days.', 'Gyle counts no bitterness for hops at 0 minutes.'] },
+  },
+  'mm-sundialer': {
+    name: 'Sundialer', style: 'Hazy Pale Ale', batchSize: 23, boilTime: 60, efficiency: 75, carbonation: 2.4,
+    fermentables: [f('Golden Promise', 3.73, 1.038, 5), f('Oat Flakes', 0.6, 1.033, 2), f('Flaked Wheat', 0.4, 1.035, 3), f('Dextrin Malt', 0.25, 1.033, 4)],
+    hops: [h('Mosaic', 12, 9, 'first wort', 60), h('Motueka', 7, 11.5, 'boil', 15), h('Motueka', 7, 17, 'boil', 5), h('Motueka', 7, 86, 'whirlpool', 30, { temp: 75 }), h('Mosaic', 12, 65, 'dry hop', 3), h('Motueka', 7, 55, 'dry hop', 3), h('Nelson Sauvin', 12, 55, 'dry hop', 3), h('Strata', 12, 30, 'dry hop', 3)],
+    yeasts: [y('LalBrew Verdant IPA', 'Lallemand', 74, 'dry')],
+    miscs: [],
+    mash: [{ name: 'Saccharification', temp: 67, time: 60 }, { name: 'Mash out', temp: 75, time: 10 }], fermentation: [{ name: 'Primary', temp: 18, days: 6 }, { name: 'Free rise', temp: 21, days: 2 }],
+    lib: { src: 'maltmiller', url: 'https://www.themaltmiller.co.uk/product/sundialerclone/', brewery: 'Verdant Brewing', place: 'Penryn, Cornwall', about: 'A hazy pale ale with hops from the USA and New Zealand. The shop wrote the recipe after a visit to Verdant.', stated: { og: 1.05, fg: 1.013, abv: 5, ibu: 29 }, twist: 'Verdant\'s water: calcium 120, magnesium 2, sodium 41, chloride 206 and sulphate 84 ppm. Mash pH 5.4. After the 30 minutes of whirlpool at 75 °C, let the wort stand for 30 more. Wait 48 hours at the final gravity. Then cool to 13 °C and take off the yeast before the dry hop of 72 hours. Cold crash near 0.5 °C for 48 to 72 hours.' },
+  },
+  'mm-weisse-does-it-always-rain-on-me': {
+    name: 'Weisse Does It Always Rain On Me', style: 'Hopfenweisse', batchSize: 21, boilTime: 60, efficiency: 73, carbonation: 2.8,
+    fermentables: [f('Floor Malted Wheat Malt', 2.75, 1.038, 4), f('Extra Pale Pilsner Malt', 2, 1.037, 3), f('Carapils', 0.25, 1.033, 4)],
+    hops: [h('Magnum', 13, 11, 'boil', 60), h('Galaxy', 14, 18, 'whirlpool', 20, { temp: 75 }), h('Citra', 12.5, 35, 'whirlpool', 20, { temp: 75 }), h('Krush', 11.5, 35, 'whirlpool', 20, { temp: 75 }), h('Krush', 11.5, 35, 'dry hop', 3), h('Citra', 12.5, 35, 'dry hop', 3), h('Galaxy', 14, 27, 'dry hop', 3)],
+    yeasts: [y('WHC Banana Split', 'WHC Lab', 78, 'dry')],
+    miscs: [{ name: 'Oat husks', type: 'other', amount: 500, unit: 'g', use: 'mash' }],
+    mash: [{ name: 'Saccharification', temp: 66, time: 60 }, { name: 'Mash out', temp: 75, time: 10 }], fermentation: [{ name: 'Primary', temp: 22, days: 14 }],
+    lib: { src: 'maltmiller', url: 'https://www.themaltmiller.co.uk/product/weisse-does-it-always-rain-on-me-hopfenweizen-all-grain-recipe-kit/', brewery: 'The Oyster Boys', place: 'Chester', about: 'A wheat beer with a lot of tropical hops. The Oyster Boys, home brewers with a video channel, brewed it with the shop.', stated: { og: 1.054, fg: 1.012, abv: 5.1, ibu: 15 }, twist: 'Water like a Hefeweizen: calcium 75, magnesium 5, sulphate 25 and chloride 50 ppm, mash pH 5.4. The mash needs the oat husks, because it holds so much wheat. Dry hop for 3 days when the fermentation is over, then package. The page wrote the recipe for a Grainfather G30.', filled: ['The page says only "Warm" for the fermentation. Gyle uses 22 °C.'] },
   },
 };
