@@ -67,6 +67,27 @@ export function hopIbu(hop, { boilTime, boilSG, postBoilVol }) {
 }
 
 // Everything the recipe editor shows, from one recipe and one equipment profile.
+// The order of a recipe's lists. Hops: the first one to go in is on top (mash, first wort, boil from
+// the longest time, hop stand from the hottest and then the longest, dry hop from the most days).
+// Fermentables: the heaviest is on top. Rows that are equal keep their order.
+const HOP_USES = ['mash', 'first wort', 'boil', 'whirlpool', 'dry hop'];
+const useRank = h => { const i = HOP_USES.indexOf(h.use || 'boil'); return i < 0 ? 2 : i; };
+export const hopOrder = (a, b) => useRank(a) - useRank(b)
+  || (useRank(a) === 3 ? num(b.temp, 80) - num(a.temp, 80) : 0)
+  || (useRank(a) < 2 ? 0 : num(b.time) - num(a.time));
+export const fermentableOrder = (a, b) => num(b.amount) - num(a.amount);
+// Sorts both lists of a recipe in place. Returns true when a row moved.
+export function sortIngredients(r) {
+  let moved = false;
+  for (const [k, order] of [['hops', hopOrder], ['fermentables', fermentableOrder]]) {
+    if (!Array.isArray(r?.[k])) continue;
+    const was = [...r[k]];
+    r[k].sort(order);
+    moved ||= r[k].some((x, i) => x !== was[i]);
+  }
+  return moved;
+}
+
 export function recipeStats(r, equip = {}) {
   const eq = { ...DEFAULT_EQUIP, ...equip };
   const batch = num(r.batchSize, eq.batchSize);

@@ -67,6 +67,21 @@ near(C.pitchCells(21, 1.048), 187, 3, 'pitch cells');
 near(C.refractometerFG(12, 6, 1.04), 1.010, 0.003, 'refractometer FG');
 near(C.measuredEfficiency(recipe, s.og, 21), 72, 0.01, 'measured efficiency round trip');
 
+// Hops are in the order they go in, fermentables in order of weight.
+{
+  const h = (name, use, time, temp) => ({ name, use, time, ...(temp ? { temp } : {}) });
+  const r = {
+    hops: [h('a', 'boil', 60), h('b', 'whirlpool', 20, 75), h('c', 'whirlpool', 20, 75), h('d', 'dry hop', 4), h('e', 'dry hop', 4), h('f', 'boil', 10), h('g', 'boil', 10),
+      h('h', 'first wort', 60), h('i', 'mash', 60), h('j', 'whirlpool', 30, 90), h('k', 'dry hop', 14), h('l', 'whirlpool', 45, 75), h('m', 'boil', 0), { name: 'n', time: 30 }],
+    fermentables: [{ name: 'crystal', amount: 0.3 }, { name: 'pale', amount: 4.5 }, { name: 'wheat', amount: 0.3 }, { name: 'none', amount: null }, { name: 'munich', amount: 1 }],
+  };
+  assert.equal(C.sortIngredients(r), true, 'sort: says that rows moved');
+  assert.equal(r.hops.map(x => x.name).join(''), 'ihanfgmjlbckde', 'sort: hops by the time they go in, equal rows in their old order');
+  assert.equal(r.fermentables.map(x => x.name).join(' '), 'pale munich crystal wheat none', 'sort: fermentables by weight');
+  assert.equal(C.sortIngredients(r), false, 'sort: a sorted recipe does not move');
+  assert.equal(C.sortIngredients({}), false, 'sort: a recipe with no lists');
+}
+
 // BeerJSON round trip keeps everything the editor uses.
 const back = fromBeerJSON(JSON.parse(JSON.stringify(toBeerJSON(recipe))))[0];
 for (const k of ['name', 'style', 'batchSize', 'boilTime', 'efficiency', 'fermentables', 'hops', 'yeasts', 'mash', 'fermentation', 'carbonation', 'family', 'version', 'versionNote', 'basedOn', 'pumpClip']) {

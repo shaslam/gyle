@@ -736,6 +736,11 @@ view.addEventListener('input', e => {
   ctx.update?.();
 });
 view.addEventListener('change', e => ctx.change?.(e.target));
+// True while a mouse button or a finger is down. A list is not drawn again under a press,
+// because the click that follows would then find another row, or none.
+let pressed = false;
+document.addEventListener('pointerdown', () => { pressed = true; }, true);
+for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => setTimeout(() => { pressed = false; }, 0), true);
 view.addEventListener('submit', e => { e.preventDefault(); ctx.submit?.(e.target); });
 view.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
@@ -1286,6 +1291,23 @@ function versionBar(id, r) {
 function recipeView(id) {
   const r = store.get('recipes', id);
   if (!r) return notFound('recipe', '#recipes');
+  // Hops are in the order they go in and fermentables are in order of weight, always. A recipe from
+  // before this rule, or from an import, is put in order here. That alone is not a change to save.
+  C.sortIngredients(r);
+  // A new weight can move a fermentable. The list is sorted when the person leaves the field, not
+  // while they type, and the focus goes with the row. It waits for a press and for a popup to end.
+  function resort() {
+    if (ctx.doc !== r) return;
+    if (pressed || $('dialog[open]')) return setTimeout(resort, 80);
+    const a = document.activeElement, inList = !!$('#sec-fermentables')?.contains(a);
+    const at = inList ? (a.dataset.i ?? a.id.match(/^f-fermentables-(\d+)-/)?.[1]) : null;
+    const item = at != null ? r.fermentables[+at] : null, act = a?.dataset?.act;
+    if (!C.sortIngredients(r)) return;
+    renderList('fermentables'); update();
+    if (!inList) return;
+    const i = r.fermentables.indexOf(item);
+    (!item ? $(`#sec-fermentables [data-act="${act}"]`) : act ? $(`#sec-fermentables [data-act="${act}"][data-i="${i}"]`) : $(`#f-fermentables-${i}-amount`))?.focus();
+  }
   ctx = {
     doc: r,
     touch() { r.modified = today(); store.touch('recipes', id); },
@@ -1302,6 +1324,7 @@ function recipeView(id) {
     },
     change(t) {
       if (t.id === 'clip-file') { setClip(t.files[0]); t.value = ''; return; }
+      if (t.dataset.p?.startsWith('fermentables.')) { setTimeout(resort, 0); return; }
       if (t.id !== 'f-name') return;
       if (t.hasAttribute('aria-invalid')) rename(ctx.nameBefore ?? r.name);
       t.value = r.name;
@@ -1374,8 +1397,8 @@ function recipeView(id) {
         if (btn.dataset.v === 'archived') toast('Archived. It is out of the brew queue. Press the Archived stamp to bring it back.');
         else if (was === 'archived') toast('Back in the brew queue, at the bottom.');
       },
-      'add-ferm': () => fermentableDialog(r, null, () => { ctx.touch(); renderList('fermentables'); update(); }),
-      'edit-ferm': btn => fermentableDialog(r, +btn.dataset.i, () => { ctx.touch(); renderList('fermentables'); update(); }),
+      'add-ferm': () => fermentableDialog(r, null, () => { C.sortIngredients(r); ctx.touch(); renderList('fermentables'); update(); }),
+      'edit-ferm': btn => fermentableDialog(r, +btn.dataset.i, () => { C.sortIngredients(r); ctx.touch(); renderList('fermentables'); update(); }),
       'suggest-salts'() {
         const tgt = targetFor(r);
         if (!tgt) return toast('Choose a target profile first.', true);
@@ -1389,8 +1412,8 @@ function recipeView(id) {
         ctx.touch(); drawWater(); update();
       },
       'pick-style': () => styleDialog(r, C.recipeStats(r, equipFor(r)), () => { ctx.touch(); update(); $('[data-act="pick-style"]')?.focus(); }),
-      'add-hop': () => hopDialog(r, null, () => { ctx.touch(); renderList('hops'); update(); }),
-      'edit-hop': btn => hopDialog(r, +btn.dataset.i, () => { ctx.touch(); renderList('hops'); update(); }),
+      'add-hop': () => hopDialog(r, null, () => { C.sortIngredients(r); ctx.touch(); renderList('hops'); update(); }),
+      'edit-hop': btn => hopDialog(r, +btn.dataset.i, () => { C.sortIngredients(r); ctx.touch(); renderList('hops'); update(); }),
       'add-yeast': () => yeastDialog(r, null, () => { ctx.touch(); renderList('yeasts'); update(); }),
       'edit-yeast': btn => yeastDialog(r, +btn.dataset.i, () => { ctx.touch(); renderList('yeasts'); update(); }),
       'add-misc': () => miscDialog(r, null, () => { ctx.touch(); renderList('miscs'); update(); }),
@@ -1594,6 +1617,7 @@ function newBrew(recipeId, r) {
   const count = store.list('brews').length + 1;
   const id = `${today()}-${slug(r.name)}-${uid()}`;
   const snap = clone(r);
+  C.sortIngredients(snap);
   delete snap.pumpClip; // the log shows the recipe's clip as it is now, or one of its own
   store.put('brews', id, {
     name: `${vName(r)} #${count}`, recipeId, recipe: snap, equipment: clone(equipFor(r)), status: 'planned', brewDate: today(), packagedDate: '',
@@ -2350,11 +2374,11 @@ function sheetModel(r, eq, b = null) {
   const sections = [];
   sections.push({ title: 'Fermentables', table: {
     cols: [{ h: 'Name', w: 0.5 }, { h: 'Type', w: 0.17 }, { h: 'EBC', w: 0.1, right: 1 }, { h: 'kg', w: 0.12, right: 1 }, { h: '%', w: 0.11, right: 1 }],
-    rows: (r.fermentables || []).map((f, i) => [f.name, f.type || 'grain', n(+f.color, 0), n(+f.amount, 2), n(s.fermPct[i], 0)]),
+    rows: (r.fermentables || []).map((f, i) => ({ f, i })).sort((a, b) => C.fermentableOrder(a.f, b.f)).map(({ f, i }) => [f.name, f.type || 'grain', n(+f.color, 0), n(+f.amount, 2), n(s.fermPct[i], 0)]),
   } });
   sections.push({ title: 'Hops', table: {
     cols: [{ h: 'Name', w: 0.3 }, { h: 'When', w: 0.36 }, { h: 'Alpha', w: 0.12, right: 1 }, { h: 'g', w: 0.1, right: 1 }, { h: 'IBU', w: 0.12, right: 1 }],
-    rows: (r.hops || []).map((h, i) => [h.name, hopWhen(h), n(+h.alpha, 1), n(+h.amount, 0), h.use === 'dry hop' ? '' : n(s.hopIbus[i], 0)]),
+    rows: (r.hops || []).map((h, i) => ({ h, i })).sort((a, b) => C.hopOrder(a.h, b.h)).map(({ h, i }) => [h.name, hopWhen(h), n(+h.alpha, 1), n(+h.amount, 0), h.use === 'dry hop' ? '' : n(s.hopIbus[i], 0)]),
   } });
   if (r.mash?.length && s.grainKg > 0) sections.push({ title: 'Mash', half: true, table: {
     cols: [{ h: 'Step', w: 0.56 }, { h: '°C', w: 0.22, right: 1 }, { h: 'Min', w: 0.22, right: 1 }],
@@ -2617,6 +2641,7 @@ function loadDemo() {
   store.wipe(); // so equipFor() below sees no settings from before
   timer.clear();
   const { recipes, brews } = demoData();
+  Object.values(recipes).forEach(C.sortIngredients);
   for (const b of Object.values(brews)) {
     const r = recipes[b.recipeId], eq = clone(equipFor(r)), ticked = Math.round(brewSteps(r, eq).length * b.stepsDone);
     Object.assign(b, { recipe: clone(r), equipment: eq, checklist: Object.fromEntries(Array.from({ length: ticked }, (_, i) => ['s' + i, true])) });
@@ -3041,6 +3066,7 @@ function libraryView(id) {
 function libraryPage(id) {
   const r = libraryRecipe(id);
   if (!r) return notFound('library recipe', '#library');
+  C.sortIngredients(r);
   const lib = r.lib, source = LIBRARY_SOURCES[lib.src], st = lib.stated, s = C.recipeStats(r, defaultProfile());
   const mine = latestOnly(store.list('recipes').filter(x => libIdOf(x.data) === id));
   ctx = { actions: { copy: () => copyFromLibrary(id) } };

@@ -211,6 +211,8 @@ Gyle gives 0 IBU to 0-minute boil hops. Brewfather gives them some, so imported 
 
 All four ingredient lists (fermentables, hops, yeast, other additions) now use compact rows: tap the name for a popup, edit the amount inline. Only fermentables and hops offer substitutes in their popups.
 
+Hops are always in the order they go in, first one on top, and fermentables are always in order of weight, heaviest on top (his request, 2026-12-13: hops that he added later sat at the bottom of the list). `hopOrder`, `fermentableOrder` and `sortIngredients(r)` in `calc.js` hold the rule: mash, first wort, boil from the longest time, hop stand from the hottest and then the longest, dry hop from the most days. Equal rows keep their order. The arrays themselves are sorted, because rows, `hopIbus[i]` and `data-p` paths use the index. `recipeView()` sorts on open without `touch()`, so that opening a recipe is not a change to save. The hop and fermentable popups sort when they close. A fermentable weight typed in the row sorts on `change` (when he leaves the field), not while he types: `resort()` moves the focus with the row, and waits while a press is down (`pressed`) or a popup is open, because a list drawn again under a press loses the click. `newBrew()` sorts its snapshot, `libraryPage()` sorts its copy, and the brew sheet sorts its table rows. **The recipe snapshot of an existing brew log is not sorted**: `brewSteps()` lists whirlpool and dry hops in array order, and a tick is kept by step position, so a sort there can move ticks.
+
 ## Design direction
 
 "Beer mats on kraft board": tan background, cream panels with a printed keyline, bottle-green
