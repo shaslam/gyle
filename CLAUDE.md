@@ -14,6 +14,7 @@ python3 -m http.server 8000        # then open http://localhost:8000 (ES modules
 node tests/calc.test.mjs           # brewing maths, BeerJSON round trip, water and mash pH
 python3 tests/browser/supabase.py  # browser tests against simulated services; see the header of each file
 python3 tests/browser/timer.py     # the timer between two tabs, and between the web and the app (stops at a failure)
+python3 tests/browser/notes.py     # notes with Edit and Save, drafts, and the refractometer tool (stops at a failure)
 python3 tests/browser/native.py    # the web files in Android-app mode, with a fake GyleNative object
 python3 tests/browser/ios.py       # the web files in iOS-app mode, in Playwright's WebKit, with the real ios/bridge.js
 cd android && ./gradlew assembleDebug lintDebug   # the Android app (needs android/local.properties with sdk.dir)
@@ -157,6 +158,15 @@ a clip shows its recipe's clip (`clipOf()`), and the recipe snapshot in a brew h
 Several documents can use one photo id, so `dropPhoto()` removes a file only when no recipe and
 no brew uses it.
 `notesToTimeline()` moves the dated notes of older Brewfather imports into the timeline.
+
+### Notes
+
+Stuart asked for a save/edit button on notes in place of saving while he types (2026-12-29).
+`noteEditor()` in `app.js` serves timeline entries (text and time), brew notes, tasting notes and recipe
+notes. **Edit** opens an editor, and only **Save** writes to the document. Unsaved text is a draft in
+localStorage (`gyle.draft.<kind>/<id>/<note>`), never synced. A new timeline note is the draft `new` and
+enters `b.timeline` on Save. `redraw()` keeps the cursor in an open editor when a sync redraws the page.
+All other fields still save as he types.
 
 ### Hydrometer devices
 

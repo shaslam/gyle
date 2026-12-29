@@ -219,6 +219,87 @@ function field(c, path, value) {
   return `<label class="fld ${c.cls || ''}" for="${id}"><span>${c.label}</span>${ctl}</label>`;
 }
 
+// ---------- notes ----------
+// A note shows as text with an Edit button. Nothing goes into the document before a press on Save.
+// Until then the text is a draft, kept in this browser only: a phone that closes the page, or a
+// press on another tab, does not lose it. The editor is open again when the person comes back.
+const DRAFT = 'gyle.draft.', drafts = new Map(); // '<kind>/<document id>/<note>' -> { text, t, was: { text, t } }
+const changed = d => d.text !== d.was.text || d.t !== d.was.t;
+function draftOf(key) {
+  if (!drafts.has(key)) { try { const d = JSON.parse(localStorage.getItem(DRAFT + key)); if (d) drafts.set(key, d); } catch { /* no draft */ } }
+  return drafts.get(key);
+}
+function keepDraft(key, d) {
+  drafts.set(key, d);
+  try { if (changed(d)) localStorage.setItem(DRAFT + key, JSON.stringify(d)); else localStorage.removeItem(DRAFT + key); } catch { /* storage full: the draft lasts until a reload */ }
+}
+// Forget one draft, or every draft whose key starts with `start`.
+function dropDraft(key) { drafts.delete(key); try { localStorage.removeItem(DRAFT + key); } catch { /* nothing kept */ } }
+function dropDrafts(start = '') {
+  let kept = [];
+  try { kept = Object.keys(localStorage).filter(k => k.startsWith(DRAFT)).map(k => k.slice(DRAFT.length)); } catch { /* nothing kept */ }
+  [...drafts.keys(), ...kept].filter(k => k.startsWith(start)).forEach(dropDraft);
+}
+// An editor that was opened and left without a change is closed.
+window.addEventListener('hashchange', () => { for (const [k, d] of drafts) if (!changed(d)) drafts.delete(k); });
+
+// The notes of one document. get(k) gives { text, t } (t: the time of a timeline entry), set(k, note)
+// stores a saved note and returns false to refuse it, draw(k) shows note k again.
+function noteEditor(kind, id, { get, set, draw }) {
+  const key = k => `${kind}/${id}/${k}`, box = k => document.getElementById('nx-' + k);
+  const open = k => {
+    if (!draftOf(key(k))) { const { text = '', t = '' } = get(k); keepDraft(key(k), { text, t, was: { text, t } }); draw(k); }
+    const el = box(k);
+    el?.focus(); el?.setSelectionRange(el.value.length, el.value.length);
+  };
+  const close = k => { dropDraft(key(k)); draw(k); view.querySelector(`[data-act="note-edit"][data-k="${k}"]`)?.focus(); };
+  const state = d => (changed(d) ? 'Not saved yet' : '');
+  const editor = (k, label, { rows = 2, placeholder = '', time = false } = {}) => {
+    const d = draftOf(key(k));
+    return `<div class="note-edit">
+      ${time ? `<label class="sr" for="nt-${k}">Time</label><input type="datetime-local" id="nt-${k}" data-note="t" data-k="${k}" value="${esc(d.t)}">` : ''}
+      <label class="sr" for="nx-${k}">${label}</label>
+      <textarea id="nx-${k}" data-note="text" data-k="${k}" rows="${rows}" placeholder="${placeholder}">${esc(d.text)}</textarea>
+      <div class="note-btns"><button type="button" class="btn small primary" data-act="note-save" data-k="${k}">Save</button>
+        <button type="button" class="btn small ghost" data-act="note-cancel" data-k="${k}">Cancel</button><span class="hint" id="ns-${k}">${state(d)}</span></div></div>`;
+  };
+  const inner = (k, label) => {
+    const { text } = get(k), editing = draftOf(key(k));
+    return `<div class="note-head"><span>${label}</span>${editing ? '' : `<button type="button" class="link-btn" data-act="note-edit" data-k="${k}" aria-label="${text ? 'Edit' : 'Add'} ${label.toLowerCase()}">${text ? 'Edit' : 'Add'}</button>`}</div>
+      ${editing ? editor(k, label, { rows: 4 }) : text ? `<p class="note-text">${esc(text)}</p>` : ''}`;
+  };
+  return {
+    open, editor,
+    editing: k => !!draftOf(key(k)),
+    drop: k => dropDraft(key(k)),
+    // A note that is a plain field of the document, with its label.
+    field: (k, label) => `<div class="note" id="note-${k}" data-label="${label}">${inner(k, label)}</div>`,
+    drawField(k) { const el = document.getElementById('note-' + k); if (el) el.innerHTML = inner(k, el.dataset.label); },
+    input(el) {
+      const k = el.dataset.k, d = draftOf(key(k));
+      if (!d || (el.dataset.note === 't' && !el.value)) return; // a date field is empty while it is half typed
+      d[el.dataset.note] = el.value;
+      keepDraft(key(k), d);
+      document.getElementById('ns-' + k).textContent = state(d);
+    },
+    actions: {
+      'note-edit': btn => open(btn.dataset.k),
+      'note-save'(btn) {
+        const k = btn.dataset.k, d = draftOf(key(k));
+        if (!d) return;
+        const note = { text: d.text.trim(), t: d.t };
+        if (changed(d) || k === 'new') { if (set(k, note) === false) return void box(k)?.focus(); ctx.touch(); }
+        close(k);
+      },
+      'note-cancel'(btn) {
+        const k = btn.dataset.k, d = draftOf(key(k));
+        if (d && changed(d) && !confirmTap(btn, 'Tap again to discard')) return;
+        close(k);
+      },
+    },
+  };
+}
+
 // Spider chart of aroma scores (0 to 5 on each of AROMA_AXES). Small ones are a bare glyph; large ones are labelled.
 function radar(vals, { size = 40, labels = false } = {}) {
   const N = AROMA_AXES.length, W = labels ? 300 : 100, H = labels ? 214 : 100, cx = W / 2, cy = H / 2, R = labels ? 74 : 44;
@@ -1309,12 +1390,18 @@ function recipeView(id) {
     const i = r.fermentables.indexOf(item);
     (!item ? $(`#sec-fermentables [data-act="${act}"]`) : act ? $(`#sec-fermentables [data-act="${act}"][data-i="${i}"]`) : $(`#f-fermentables-${i}-amount`))?.focus();
   }
+  const notes = noteEditor('recipes', id, {
+    get: k => ({ text: r[k] || '' }),
+    set(k, { text }) { r[k] = text; },
+    draw: k => notes.drawField(k),
+  });
   ctx = {
     doc: r,
     touch() { r.modified = today(); store.touch('recipes', id); },
     // The name is checked as you type and only kept when no other recipe uses it.
     // All versions of this recipe take the new name.
     raw(t) {
+      if (t.dataset.note) return notes.input(t);
       if (t.id !== 'f-name') return;
       const name = t.value.trim(), family = familyOf(id, r), err = $('#name-err');
       const problem = !name ? 'A recipe needs a name.' : nameTaken(name, family) ? `There is already a recipe called ${name}.` : '';
@@ -1336,6 +1423,7 @@ function recipeView(id) {
     update,
     actions: {
       ...listActions,
+      ...notes.actions,
       save: () => commit('recipes', id),
       async revert(btn) {
         if (!confirmTap(btn, 'Tap again to discard')) return;
@@ -1354,6 +1442,7 @@ function recipeView(id) {
         if (!confirmTap(btn, versionsOf(familyOf(id, r)).length > 1 ? `Tap again to delete v${versionOf(r)}` : 'Tap again to delete')) return;
         const family = familyOf(id, r);
         store.remove('recipes', id);
+        dropDrafts(`recipes/${id}/`);
         dropPhoto(r.pumpClip?.id);
         const rest = versionsOf(family);
         if (rest.length) { swapInQueue(id, rest.at(-1).id); location.hash = '#recipe/' + rest.at(-1).id; } else location.hash = '#recipes';
@@ -1492,7 +1581,7 @@ function recipeView(id) {
     <section class="card"><div class="sec-head"><h2>Packaging & notes</h2></div>
       <div class="row">${field({ label: 'Carbonation, vols CO₂', num: 1, step: 0.1 }, 'carbonation', r.carbonation)}${field({ label: 'Mash ratio L/kg', num: 1, step: 0.1 }, 'mashRatio', r.mashRatio)}</div>
       ${versionOf(r) > 1 ? field({ label: `What changed in version ${versionOf(r)}`, cls: 'block' }, 'versionNote', r.versionNote || '') : ''}
-      ${field({ label: 'Notes', area: 5, cls: 'block' }, 'notes', r.notes)}
+      ${notes.field('notes', 'Notes')}
     </section>
     <div class="end-actions">
       <button type="button" class="btn primary" data-act="brew">Brew this recipe</button>
@@ -1953,6 +2042,20 @@ function brewView(id) {
   b.measured ??= {}; b.checklist ??= {}; b.readings ??= [];
   if (notesToTimeline(id, b) | adoptOldDevice(b)) store.touch('brews', id);
   const r = b.recipe, eq = b.equipment || equipFor(r), plan = C.recipeStats(r, eq), steps = brewSteps(r, eq);
+  // Notes: 'notes' and 'tasting' are fields of the log, 'new' is a timeline note that is being
+  // written, and any other name is the id of a timeline entry (a note, or a photo with its caption).
+  const isField = k => k === 'notes' || k === 'tasting', entryOf = k => (b.timeline || []).find(x => x.id === k);
+  const notes = noteEditor('brews', id, {
+    get: k => (isField(k) ? { text: b[k] || '' } : k === 'new' ? { t: localStamp(Date.now()) } : { text: entryOf(k)?.text || '', t: entryOf(k)?.t || '' }),
+    set(k, { text, t }) {
+      if (isField(k)) { b[k] = text; return true; }
+      const e = entryOf(k);
+      if (!text && !e?.photo) { toast('Write something in the note first.', true); return false; }
+      if (e) Object.assign(e, { text, t }); else (b.timeline ??= []).push({ id: newPhotoId(), t, text });
+      return true;
+    },
+    draw: k => (isField(k) ? notes.drawField(k) : drawTimeline()),
+  });
   ctx = {
     doc: b,
     touch: () => store.touch('brews', id),
@@ -1972,6 +2075,7 @@ function brewView(id) {
         if (!confirmTap(btn, 'Tap again to delete')) return;
         const mine = photoIdsOf(b);
         store.remove('brews', id);
+        dropDrafts(`brews/${id}/`);
         mine.forEach(dropPhoto);
         location.hash = '#brews';
       },
@@ -1989,18 +2093,11 @@ function brewView(id) {
       }
       else if (t.id === 'tl-file') { addPhotos([...t.files]); t.value = ''; }
       else if (t.id === 'clip-file') { setClip(t.files[0]); t.value = ''; }
-      else if (t.dataset.tl === 't') drawTimeline();
     },
-    // Timeline captions, notes and times (not plain data-p fields, because entries are found by id).
-    raw(t) {
-      const e = t.dataset.tl && (b.timeline || []).find(x => x.id === t.dataset.id);
-      if (!e) return;
-      e[t.dataset.tl] = t.value;
-      ctx.touch();
-    },
+    raw(t) { if (t.dataset.note) notes.input(t); },
     timer(kind) { if (kind === 'tick') tickTimer(); else drawTimer(); },
   };
-  Object.assign(ctx.actions, {
+  Object.assign(ctx.actions, notes.actions, {
     't-start': () => timer.start(),
     't-pause': () => timer.pause(),
     't-reset': () => timer.select(timer.state.seg),
@@ -2189,8 +2286,8 @@ function brewView(id) {
     <section class="card" id="sec-readings"></section>
     <section class="card" id="sec-timeline"></section>
     <section class="card"><div class="sec-head"><h2>Notes & tasting</h2></div>
-      ${field({ label: 'Brew notes', area: 4, cls: 'block' }, 'notes', b.notes)}
-      ${field({ label: 'Tasting notes', area: 4, cls: 'block' }, 'tasting', b.tasting)}
+      ${notes.field('notes', 'Brew notes')}
+      ${notes.field('tasting', 'Tasting notes')}
       <div class="rate-wrap"><span class="rate-label" id="rate-label">Rating</span><div class="rate" id="rate" role="group" aria-labelledby="rate-label"></div>
         <p class="hint">Tap a glass to rate the beer out of 5. Tap the same glass again to clear the rating.</p></div></section>
     <div class="toolbar">
@@ -2262,13 +2359,13 @@ function brewView(id) {
       if (groups.at(-1)?.d !== d) groups.push({ d, items: [] });
       groups.at(-1).items.push(e);
     }
-    const entry = e => `<li class="tl-entry">
+    const entry = (e, editing = notes.editing(e.id)) => `<li class="tl-entry">
         ${e.photo ? `<button type="button" class="tl-photo" data-act="tl-view" data-photo-id="${e.photo.id}" aria-label="Open this photo">${photoImg(e.photo, '', e.text ? e.text : 'Brew photo')}</button>` : ''}
         <div class="tl-body">
-          <div class="tl-meta"><label class="sr" for="tlt-${e.id}">Time</label><input type="datetime-local" id="tlt-${e.id}" data-tl="t" data-id="${e.id}" value="${esc(e.t || '')}">${e.stage ? `<span class="tl-stage">${esc(e.stage)}</span>` : ''}</div>
-          <label class="sr" for="tlx-${e.id}">${e.photo ? 'Caption' : 'Note'}</label>
-          <textarea id="tlx-${e.id}" data-tl="text" data-id="${e.id}" rows="${e.photo ? 1 : 2}" placeholder="${e.photo ? 'Add a caption' : 'Write a note'}">${esc(e.text || '')}</textarea>
-          <div class="tl-actions">${e.photo ? `<button type="button" class="link-btn" data-act="tl-pin" data-id="${e.id}" aria-pressed="${b.pumpClip?.id === e.photo.id}">${b.pumpClip?.id === e.photo.id ? 'Pinned as the pump clip' : 'Pin as the pump clip'}</button>` : ''}
+          <div class="tl-meta">${editing ? '' : `<time>${esc((e.t || '').slice(11, 16))}</time>`}${e.stage ? `<span class="tl-stage">${esc(e.stage)}</span>` : ''}</div>
+          ${editing ? notes.editor(e.id, e.photo ? 'Caption' : 'Note', { time: true, placeholder: e.photo ? 'Add a caption' : 'Write a note' }) : e.text ? `<p class="note-text">${esc(e.text)}</p>` : ''}
+          <div class="tl-actions">${editing ? '' : `<button type="button" class="link-btn" data-act="note-edit" data-k="${e.id}">Edit</button>`}
+            ${e.photo ? `<button type="button" class="link-btn" data-act="tl-pin" data-id="${e.id}" aria-pressed="${b.pumpClip?.id === e.photo.id}">${b.pumpClip?.id === e.photo.id ? 'Pinned as the pump clip' : 'Pin as the pump clip'}</button>` : ''}
             <button type="button" class="link-btn danger" data-act="tl-del" data-id="${e.id}">Delete</button></div>
         </div></li>`;
     el.innerHTML = `<div class="sec-head"><h2>Timeline</h2><span class="count">${list.length ? `${list.length} ${list.length === 1 ? 'entry' : 'entries'}` : ''}</span></div>
@@ -2278,23 +2375,20 @@ function brewView(id) {
         <button type="button" class="btn" data-act="tl-note">Add note</button>
         <input type="file" id="clip-file" class="sr" accept="image/*"><label class="btn file-btn" for="clip-file">${b.pumpClip ? 'Change pump clip' : 'Add pump clip'}</label>
       </div>
+      ${notes.editing('new') ? `<div class="tl-new"><h3>New note</h3>${notes.editor('new', 'Note', { time: true, rows: 3, placeholder: 'Write a note' })}</div>` : ''}
       ${clipLine()}
-      ${groups.length ? `<ol class="timeline">${groups.map(g => `<li class="tl-day"><h3>${g.d === 'no date' ? 'No date' : day(g.d)}</h3><ol>${g.items.map(entry).join('')}</ol></li>`).join('')}</ol>` : ''}`;
+      ${groups.length ? `<ol class="timeline">${groups.map(g => `<li class="tl-day"><h3>${g.d === 'no date' ? 'No date' : day(g.d)}</h3><ol>${g.items.map(e => entry(e)).join('')}</ol></li>`).join('')}</ol>` : ''}`;
     loadPhotos(el);
   }
   Object.assign(ctx.actions, {
-    'tl-note'() {
-      const e = { id: newPhotoId(), t: localStamp(Date.now()), text: '' };
-      (b.timeline ??= []).push(e);
-      ctx.touch(); drawTimeline();
-      $(`#tlx-${e.id}`)?.focus();
-    },
+    'tl-note': () => notes.open('new'),
     'tl-del'(btn) {
       if (!confirmTap(btn, 'Tap again to delete')) return;
       const i = (b.timeline || []).findIndex(x => x.id === btn.dataset.id);
       if (i < 0) return;
       const [gone] = b.timeline.splice(i, 1);
       forgetPhoto(gone.photo?.id);
+      notes.drop(gone.id);
       ctx.touch(); drawTimeline();
     },
     'tl-pin'(btn) {
@@ -2464,9 +2558,11 @@ const TOOLS = [
     out: v => [['ABV', `${n(C.abv(v.og, v.fg))} %`], ['Apparent attenuation', `${n((v.og - v.fg) / (v.og - 1) * 100, 0)} %`]] },
   { id: 'hydro', title: 'Hydrometer temperature correction', fields: [['sg', 'Reading', 1.05], ['t', 'Sample temp °C', 30], ['cal', 'Calibration temp °C', 20]],
     out: v => [['Corrected gravity', sg(C.hydrometerCorrect(v.sg, v.t, v.cal))]] },
-  { id: 'refrac', title: 'Refractometer', fields: [['ob', 'Original Brix', 12.5], ['fb', 'Current Brix', 6.5], ['wcf', 'Wort correction factor', 1.04]],
+  { id: 'refrac', title: 'Refractometer', by: [['brix', 'Brix'], ['sg', 'Gravity']], // the original reading: from the refractometer, or an OG that is known already
+    fields: [['ob', 'Original Brix', 12.5, 'brix'], ['og', 'Original gravity', 1.048, 'sg'], ['fb', 'Current Brix', 6.5], ['wcf', 'Wort correction factor', 1.04]],
     out: v => {
-      const og = C.platoToSg(v.ob / v.wcf), fg = C.refractometerFG(v.ob, v.fb, v.wcf);
+      const og = v.by === 'sg' ? v.og : C.platoToSg(v.ob / v.wcf);
+      const fg = C.refractometerFG(v.by === 'sg' ? C.sgToPlato(v.og) * v.wcf : v.ob, v.fb, v.wcf);
       return [['Original gravity', sg(og)], ['Current gravity, alcohol-corrected', sg(fg)], ['ABV so far', `${n(C.abv(og, fg))} %`]];
     } },
   { id: 'prime', title: 'Priming sugar', fields: [['vol', 'Beer volume L', 20], ['temp', 'Warmest beer temp °C', 20], ['co2', 'Target vols CO₂', 2.4]],
@@ -2494,7 +2590,7 @@ const toolVals = {};
 const TOOL_DESC = {
   abv: 'Alcohol and apparent attenuation from an original and a final gravity.',
   hydro: 'Correct a hydrometer reading taken above or below its calibration temperature.',
-  refrac: 'Turn Brix readings into gravity, including readings taken once alcohol is present.',
+  refrac: 'Turn Brix readings into gravity, including readings taken once alcohol is present. Give the original reading in Brix or as a gravity.',
   prime: 'How much sugar to add at bottling for the carbonation you want.',
   dilute: 'How much water to add, or how much to boil off, to hit a target gravity.',
   strike: 'Volume and temperature of mash water for a target mash temperature.',
@@ -2535,9 +2631,10 @@ function toolsView() {
 function toolView(id) {
   const t = TOOLS.find(x => x.id === id);
   if (!t) return notFound('tool', '#tools');
-  const v = (toolVals[t.id] ??= Object.fromEntries(t.fields.map(([k, , d]) => [k, d])));
+  const v = (toolVals[t.id] ??= { ...(t.by && { by: t.by[0][0] }), ...Object.fromEntries(t.fields.map(([k, , d]) => [k, d])) });
+  const fields = t.fields.filter(f => !f[3] || f[3] === v.by); // a tool with `by` shows some fields for one choice only
   const draw = () => {
-    const ok = Object.values(v).every(Number.isFinite);
+    const ok = fields.every(([k]) => Number.isFinite(v[k]));
     $('#out-' + t.id).innerHTML = ok ? t.out(v).map(([k, val]) => `<div><dt>${k}</dt><dd>${val}</dd></div>`).join('') : '<div><dt>Fill in every field</dt><dd>–</dd></div>';
   };
   ctx = {
@@ -2548,12 +2645,23 @@ function toolView(id) {
     },
     actions: {
       reset() { delete toolVals[t.id]; toolView(id); },
+      // Brix or gravity for the original reading. The number that is there is converted.
+      by(btn) {
+        const to = btn.dataset.v;
+        if (to === v.by) return;
+        const value = to === 'sg' ? +C.platoToSg(v.ob / v.wcf).toFixed(3) : +(C.sgToPlato(v.og) * v.wcf).toFixed(1);
+        if (Number.isFinite(value)) v[to === 'sg' ? 'og' : 'ob'] = value;
+        v.by = to;
+        toolView(id);
+        $(`[data-act="by"][data-v="${to}"]`)?.focus();
+      },
     },
   };
   view.innerHTML = `<div class="page-head"><a class="back" href="#tools">← Tools</a></div>
     <section class="card tool"><div class="sec-head tool-head">${toolIcon(t.id, 40)}<h2>${t.title}</h2></div>
       <p class="hint">${TOOL_DESC[t.id]}</p>
-      <div class="tool-fields">${t.fields.map(([k, label]) =>
+      ${t.by ? `<div class="segs" role="group" aria-label="Original reading in">${t.by.map(([k, name]) => `<button type="button" class="seg${k === v.by ? ' on' : ''}" data-act="by" data-v="${k}" aria-pressed="${k === v.by}">${name}</button>`).join('')}</div>` : ''}
+      <div class="tool-fields">${fields.map(([k, label]) =>
         `<label class="fld" for="t-${t.id}-${k}"><span>${label}</span><input id="t-${t.id}-${k}" type="number" step="${v[k] > 0.9 && v[k] < 1.2 && !/factor|Rate/.test(label) ? 0.001 : 'any'}" inputmode="decimal" data-tool="${k}" value="${v[k]}"></label>`).join('')}</div>
       <dl class="results" id="out-${t.id}"></dl>
       <div class="foot-actions"><button type="button" class="btn small ghost" data-act="reset">Reset to defaults</button></div>
@@ -2641,6 +2749,7 @@ function signInActions(say, done) {
 function loadDemo() {
   store.wipe(); // so equipFor() below sees no settings from before
   timer.clear();
+  dropDrafts();
   const { recipes, brews } = demoData();
   Object.values(recipes).forEach(C.sortIngredients);
   for (const b of Object.values(brews)) {
@@ -2873,6 +2982,7 @@ function settingsView(sub) {
         }
         await store.account.signOut();
         timer.clear(); // it stays in the account
+        dropDrafts();
         store.wipe();
         if (native) { toast('Signed out. Your recipes are in your account, no longer on this phone.'); return void route(); } // the welcome screen
         storageNote = 'Signed out. Your recipes are in your account, no longer on this device.';
@@ -3133,6 +3243,13 @@ function route(keepScroll = false) {
   ROUTES[key](rest.join('/'));
   if (keepScroll !== true) window.scrollTo(0, 0);
 }
+// Draw the open page again after a sync, and leave the cursor in the note that is being written.
+function redraw() {
+  const at = document.activeElement, { id, selectionStart, selectionEnd } = at || {}, writing = at?.dataset?.note === 'text';
+  route(true);
+  const el = writing && document.getElementById(id);
+  if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(selectionStart, selectionEnd); }
+}
 // Go to a screen. Draws it again when the address is that screen already.
 function go(hash) {
   if (location.hash === hash) route(); else location.hash = hash;
@@ -3238,7 +3355,7 @@ if (native) pickSelects(); // Gyle's own popup for every <select>, in place of t
 let lastSynced = false, wasDemo = store.demo;
 store.on(() => {
   drawChip();
-  if (wasDemo && !store.demo) timer.clear(); // a timer of a demo brew
+  if (wasDemo && !store.demo) { timer.clear(); dropDrafts(); } // a timer and drafts of the demo
   wasDemo = store.demo;
   // An app whose sign-in ended (sign-out, or a session that ran out) goes back to the welcome screen.
   if (mustChoose() && routeKey !== 'welcome/') return route();
@@ -3246,7 +3363,7 @@ store.on(() => {
   // After a pull, list pages redraw; open editors only refresh their save button so typing is never interrupted.
   if (synced && !lastSynced && /^(recipes|brews)\/$/.test(routeKey)) route(true);
   else if (synced && !lastSynced && view.querySelector('.empty-state') && /^(recipe|brew)\//.test(routeKey)) route(true);
-  else if (ctx.ref && ctx.ref() !== ctx.doc) route(true); // storage had a newer copy of the open document
+  else if (ctx.ref && ctx.ref() !== ctx.doc) redraw(); // storage had a newer copy of the open document
   else ctx.refresh?.();
   lastSynced = synced;
 });

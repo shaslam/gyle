@@ -292,6 +292,11 @@ a picture or choose one from the gallery. A photo gets the time of its file, and
 change the time. Press **Add note** for a note without a photo. Tap a photo to see it
 full size.
 
+A note, a caption or a time is saved when you press **Save**. Press **Edit** to change it later.
+Brew notes, tasting notes and the notes of a recipe work the same way. If you leave the page
+before you press **Save**, the text stays on that device as a draft and the editor is open when
+you come back. A draft does not go to your account or repo. If you sign out, Gyle deletes the drafts.
+
 A pump clip is the badge for the beer. It shows at the top of the page and in the lists, in
 place of the pint. A recipe and a brew log can each have one.
 
