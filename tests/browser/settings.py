@@ -34,6 +34,18 @@ with sync_playwright() as p:
     pg.click('.set-row'); wait(); ok('the only profile has no Delete', not pg.locator('[data-act=drop]').count())
     pg.click('[data-act=copy]'); wait(); ok('Duplicate opens the copy', pg.input_value('#f-profiles-1-name').endswith('(copy)'))
     pg.click('[data-act=default]'); pg.click('.back'); wait(); ok('the copy is the default', names()[1].endswith('(copy)*'), names())
+    # Three brews that measured a lower efficiency and a higher boil-off than the profile says.
+    pg.evaluate('''Promise.all([import('./js/store.js'), import('./js/calc.js'), import('./js/demo.js')]).then(([{ store }, C, { demoData }]) => {
+      const s = store.get('settings','settings'), eq = s.profiles[1], recipe = Object.values(demoData().recipes)[0];
+      const og = C.recipeStats({ ...recipe, efficiency: eq.efficiency - 5, batchSize: 20 }, eq).og;
+      [1,2,3].forEach(i => store.put('brews', 'learn' + i, { name: 'Learn ' + i, recipe, equipment: eq, status: 'finished', brewDate: '2026-02-0' + i, recipeId: '', readings: [], checklist: {}, measured: { og, fermenterVol: 20, preBoilVol: 20 + eq.kettleLoss + (eq.boilOff + 1) * recipe.boilTime / 60 } }));
+    })'''); wait()
+    pg.goto(U+'#brew/learn2'); wait(); ok('a brew log points at the profile', 'Your last brews suggest efficiency of 67 %, not 72' in pg.inner_text('#pva'), pg.inner_text('#pva'))
+    pg.click('#pva a'); wait(); ok('the profile shows the brews', pg.locator('.learn li').count()==6 and pg.locator('[data-act=learn]').count()==2, pg.inner_text('#learned')); 
+    if len(sys.argv)>1: pg.screenshot(path=sys.argv[1]+'/learn.png', full_page=True)
+    pg.click('[data-act=learn][data-k=efficiency]'); wait(); ok('Use changes the profile', saved()['profiles'][1]['efficiency']==67 and pg.input_value('#f-profiles-1-efficiency')=='67' and 'agree' in pg.inner_text('#learned'))
+    pg.click('.back'); wait(); ok('the list still marks the boil-off', 'suggest a change' in pg.inner_text('.set-row >> nth=1'))
+    pg.click('.set-row >> nth=1'); wait(); pg.click('[data-act=learn]'); wait(); pg.click('.back'); wait(); ok('and then nothing is left to change', 'suggest' not in pg.inner_text('#profiles') and saved()['profiles'][1]['boilOff']==4.5)
     pg.goto(U+'#settings/devices'); wait(); pg.click('[data-act=add-device]'); wait(); pg.fill('#f-devices-0-channel','123'); pg.click('.back'); wait()
     ok('devices', names()==['iSpindel'] and 'channel 123' in pg.inner_text('.set-row'), names())
     ok('no sideways scroll', pg.evaluate('document.documentElement.scrollWidth <= innerWidth'))

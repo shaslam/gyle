@@ -146,6 +146,40 @@ export function measuredEfficiency(r, og, volumeL, equip = {}) {
   return (pts - s.sugarPts) / s.mashPts * 100;
 }
 
+// What the brews on one equipment profile say about its numbers. `brews` is [{ id, data }]. For each
+// number: the middle value of the last five brews that measured it (so one odd brew or typing slip
+// does not move it), the brews behind it, and whether it is far enough from the profile to act on.
+//   efficiency  from the OG and the litres into the fermenter
+//   boilOff     litres an hour, from pre-boil volume less what reached the fermenter. The kettle loss
+//               of the profile is taken as right, because a log does not hold the volume after the boil
+export const LEARN = {
+  efficiency: { min: 3, last: 5, digits: 0, step: 2, of: (b, eq) => {
+    const v = measuredEfficiency(b.recipe, num(b.measured?.og), num(b.measured?.fermenterVol), eq);
+    return v >= 30 && v <= 100 ? v : null;
+  } },
+  boilOff: { min: 3, last: 5, digits: 1, step: 0.3, of: (b, eq) => {
+    const pre = num(b.measured?.preBoilVol), into = num(b.measured?.fermenterVol), hours = num(b.recipe?.boilTime, eq.boilTime) / 60;
+    if (!pre || !into || !hours) return null;
+    const v = (pre - into - num(eq.kettleLoss)) / hours;
+    return v > 0 && v * hours < pre * 0.4 ? v : null;
+  } },
+};
+export function learnEquipment(brews, profile) {
+  const eq = { ...DEFAULT_EQUIP, ...profile };
+  const newest = [...brews].sort((a, b) => (b.data.brewDate || '').localeCompare(a.data.brewDate || ''));
+  return Object.fromEntries(Object.entries(LEARN).map(([k, { min, last, digits, step, of }]) => {
+    const used = [];
+    for (const { id, data } of newest) {
+      const value = data.recipe ? of(data, eq) : null;
+      if (value != null) used.push({ id, name: data.name, value });
+      if (used.length === last) break;
+    }
+    const v = used.map(x => x.value).sort((a, b) => a - b), mid = v.length >> 1;
+    const value = v.length < min ? null : +(v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2).toFixed(digits);
+    return [k, { now: num(profile[k], DEFAULT_EQUIP[k]), value, used, min, change: value != null && Math.abs(value - num(profile[k], DEFAULT_EQUIP[k])) >= step - 1e-9 }];
+  }));
+}
+
 // ---- standalone tools -------------------------------------------------
 const hydroPoly = f => 1.00130346 - 0.000134722124 * f + 0.00000204052596 * f * f - 0.00000000232820948 * f ** 3;
 export const hydrometerCorrect = (sg, tempC, calC = 20) => sg * hydroPoly(cToF(tempC)) / hydroPoly(cToF(calC));

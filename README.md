@@ -257,6 +257,13 @@ profile; new recipes start from the default. If a recipe's batch size or efficie
 differs from its profile, **Scale recipe to fit** rescales the ingredients to keep OG
 and IBU. A brew log keeps a copy of the profile it was brewed on.
 
+The page of a profile has a card **From your brews**. It compares the efficiency and the boil-off
+of the profile with the last five brews on that equipment that measured them. If three or more
+brews show a different number, press **Use** to put it in the profile. The number is the middle
+value, so one odd brew does not change it. The brew log shows the same suggestion under
+**Measurements**. Gyle never changes a profile by itself. Efficiency needs the OG and the litres into
+the fermenter. Boil-off needs the pre-boil litres and the litres into the fermenter.
+
 ## Brew-day timer
 
 Each brew log has a timer with one segment per mash step, one for the boil (with an

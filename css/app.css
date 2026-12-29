@@ -312,6 +312,14 @@ input[type="checkbox"] { width: 22px; height: 22px; flex: 0 0 22px; accent-color
 .set-main strong { font: 600 15px/1.25 var(--font-body); overflow-wrap: anywhere; }
 .set-main small { color: var(--muted); font-size: 12.5px; }
 .set-row:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+/* What the brew logs say about a profile */
+.learn { padding: 12px 0 4px; border-top: 1.5px dashed var(--line); margin-top: 10px; }
+.learn-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; }
+.learn-top strong { font: 600 15px/1.25 var(--font-body); }
+.learn ul { list-style: none; margin: 6px 0; padding: 0; font-size: 13px; }
+.learn li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.learn li a { color: inherit; min-width: 0; overflow-wrap: anywhere; }
+.learn li span { flex: 0 0 auto; font-family: var(--font-mono); color: var(--muted); }
 .set-row .go { flex: 0 0 auto; font-size: 18px; color: var(--warn); }
 .profile-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .profile-foot .count { margin-right: auto; }

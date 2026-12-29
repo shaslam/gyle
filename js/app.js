@@ -38,6 +38,9 @@ function defaultProfile() {
 }
 const equipFor = r => profiles().find(p => p.id === r?.equipment) || defaultProfile();
 
+// The brew logs made on a profile, and what they say about its numbers (see learnEquipment in calc.js).
+const learned = p => C.learnEquipment(store.list('brews').filter(x => (x.data.equipment?.id || equipFor(x.data.recipe).id) === p.id), p);
+
 // Water. Your own profiles live in settings.json; RO water and the target profiles are built in.
 const ION_LABELS = { ca: 'Ca', mg: 'Mg', na: 'Na', cl: 'Cl', so4: 'SO₄', hco3: 'HCO₃' };
 const myWaters = () => store.get('settings', 'settings')?.waters || [];
@@ -2420,6 +2423,12 @@ function brewView(id) {
     },
   });
 
+  // A line under the measurements when this brew and the ones before it disagree with the profile.
+  function suggestion() {
+    const p = profiles().find(x => x.id === (b.equipment?.id || equipFor(r).id)), got = p && learned(p);
+    const off = got ? [['efficiency', 'efficiency', '%', 0], ['boilOff', 'boil-off', 'L/hour', 1]].filter(([k]) => got[k].change && got[k].used.some(x => x.id === id)) : [];
+    return off.length ? `<p class="hint">Your last brews suggest ${off.map(([k, name, unit, d]) => `${name} of ${n(got[k].value, d)} ${unit}, not ${n(got[k].now, d)}`).join(', and ')}. <a href="#settings/equipment/${encodeURIComponent(p.id)}">Look at ${esc(p.name)}</a></p>` : '';
+  }
   function update() {
     const m = b.measured;
     const typed = [...b.readings].filter(x => x.sg).sort((a, c) => (a.date || '').localeCompare(c.date || '')).at(-1);
@@ -2440,7 +2449,7 @@ function brewView(id) {
       <tr><th>Attenuation %</th><td>${n(plan.attenuation, 0)}</td>${diff(m.og && fg ? (m.og - fg) / (m.og - 1) * 100 : NaN, plan.attenuation, 0, 3)}</tr>
       <tr><th>Efficiency %</th><td>${n(+r.efficiency, 0)}</td>${diff(eff ?? NaN, +r.efficiency, 0, 3)}</tr>
       <tr><th>Into fermenter L</th><td>${n(+r.batchSize)}</td>${diff(m.fermenterVol, +r.batchSize, 1, 0.5)}</tr>
-    </tbody></table>`;
+    </tbody></table>${suggestion()}`;
     $('#count-day').textContent = `${ticked(0, split)} of ${split} done`;
     if ($('#count-after')) $('#count-after').textContent = `${ticked(split, steps.length)} of ${steps.length - split} done`;
     const c = $('#chart');
@@ -2840,7 +2849,7 @@ function settingsView(sub = '') {
     if (!el || ctx.doc !== doc) return;
     const inUse = id => some(store.list('recipes').filter(r => (r.data.equipment || doc.defaultProfile) === id).length, 'recipe');
     const p = doc.profiles[at], i = at;
-    el.innerHTML = !p ? rows(doc.profiles, x => `${n(+x.batchSize)} L · ${n(+x.efficiency, 0)} % · ${inUse(x.id)}`, doc.defaultProfile, '') : `
+    el.innerHTML = !p ? rows(doc.profiles, x => `${n(+x.batchSize)} L · ${n(+x.efficiency, 0)} % · ${inUse(x.id)}${Object.values(learned(x)).some(l => l.change) ? ' · your brews suggest a change' : ''}`, doc.defaultProfile, '') : `
       <div class="row">${field({ label: 'Profile name', cls: 'w-name' }, `profiles.${i}.name`, p.name)}
         ${Object.keys(EQUIP_LABELS).map(k => field({ label: EQUIP_LABELS[k], num: 1 }, `profiles.${i}.${k}`, p[k])).join('')}</div>
       <div class="profile-foot"><span class="count">${inUse(p.id)}</span>
@@ -2848,6 +2857,23 @@ function settingsView(sub = '') {
         <button type="button" class="btn small" data-act="copy">Duplicate</button>
         ${doc.profiles.length > 1 ? '<button type="button" class="btn small danger" data-act="drop">Delete</button>' : ''}</div>`;
     saveState('settings', 'settings');
+  };
+  // Under a profile: its efficiency and boil-off against what the brew logs measured.
+  const drawLearned = () => {
+    const el = $('#learned'), p = doc.profiles[at];
+    if (!el || !p || ctx.doc !== doc) return;
+    const got = learned(p);
+    const line = (k, title, unit, d, needs) => {
+      const { now, value, used, min, change } = got[k], show = v => `${n(v, d)} ${unit}`;
+      const said = value == null ? `${used.length} of ${min} brews so far. Gyle needs ${needs} in the brew log.`
+        : change ? `The profile says ${show(now)}. Your last ${used.length} brews were typically at ${show(value)}.`
+        : `The profile says ${show(now)}, and your last ${used.length} brews agree.`;
+      return `<div class="learn"><div class="learn-top"><strong>${title}</strong>${change ? `<button type="button" class="btn small primary" data-act="learn" data-k="${k}" data-v="${value}">Use ${show(value)}</button>` : ''}</div>
+        <p class="hint">${said}</p>
+        ${used.length ? `<ul>${used.map(x => `<li><a href="#brew/${x.id}">${esc(x.name || 'No name')}</a><span>${show(x.value)}</span></li>`).join('')}</ul>` : ''}</div>`;
+    };
+    el.innerHTML = line('efficiency', 'Efficiency', '%', 0, 'OG and Into fermenter L')
+      + line('boilOff', 'Boil-off', 'L/hour', 1, 'Pre-boil L and Into fermenter L');
   };
   const drawWaters = () => {
     const el = $('#waters');
@@ -2902,6 +2928,7 @@ function settingsView(sub = '') {
     // A changed channel ID takes the key in its box along with it.
     update() {
       doc.devices.forEach((d, i) => { const k = $(`#dv-key-${i}`); if (k) setTsKey(d.channel, k.value.trim()); });
+      drawLearned();
       saveState('settings', 'settings');
     },
     actions: {
@@ -2947,6 +2974,12 @@ function settingsView(sub = '') {
       },
       'add-profile': () => add({ ...C.DEFAULT_EQUIP, id: 'p-' + uid(), name: 'New profile' }),
       copy() { const src = doc.profiles[at]; add({ ...clone(src), id: 'p-' + uid(), name: src.name + ' (copy)' }); },
+      learn(btn) {
+        const k = btn.dataset.k;
+        doc.profiles[at][k] = +btn.dataset.v;
+        touch(); drawProfiles(); drawLearned();
+        toast(k === 'efficiency' ? 'Changed. New recipes start from it. A recipe that you have keeps its own efficiency until you press Scale recipe to fit.' : 'Changed. Water volumes in your recipes now use it.');
+      },
       default() { doc.defaultProfile = doc.profiles[at].id; touch(); drawProfiles(); },
       drop(b) {
         if (!confirmTap(b, 'Tap again to delete')) return;
@@ -3067,12 +3100,15 @@ function settingsView(sub = '') {
   const saveBtn = '<div class="actions"><button type="button" class="btn primary" id="save-btn" data-act="save"></button></div>';
   if (at >= 0) view.innerHTML = `
     <div class="page-head"><a class="back" href="${listHash}">← ${SETTINGS_PAGES.find(([k]) => k === page)[1]}</a>${saveBtn}</div>
-    <section class="card"><div class="sec-head"><h2>${kind.title}</h2></div><div id="${kind.key}"></div></section>`;
+    <section class="card"><div class="sec-head"><h2>${kind.title}</h2></div><div id="${kind.key}"></div></section>${page === 'equipment' ? `
+    <section class="card"><div class="sec-head"><h2>From your brews</h2></div>
+      <p class="hint">What the brew logs on this equipment measured. Nothing changes until you press a button. The boil-off takes the kettle loss above as right.</p><div id="learned"></div></section>` : ''}`;
   else view.innerHTML = `
     <div class="page-head"><h1>Settings</h1>${page === 'storage' ? '' : saveBtn}</div>
     <nav class="segs subnav" aria-label="Settings pages">${SETTINGS_PAGES.map(([k, t]) => `<a class="seg${k === page ? ' on' : ''}" href="#settings/${k}"${k === page ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
     ${pages[page]}`;
   drawProfiles();
+  drawLearned();
   drawWaters();
   drawDevices();
   drawStorage();

@@ -255,6 +255,26 @@ assert.match(raw, /\(House Pale Ale \\\(v2\\\)\) Tj/, 'brackets in text are esca
   assert.deepEqual(inBeer(r).map(x => x.sg), [1.050, 1.040, 1.047, 1.020, 1.010, 1.010, 1.010]);
   assert.deepEqual(inBeer(undefined), []);
 }
+// What brew logs say about an equipment profile.
+{
+  const eq = { ...C.DEFAULT_EQUIP, efficiency: 72, boilOff: 3.5, kettleLoss: 1.5 };
+  // A brew that really had this efficiency and this boil-off.
+  const brew = (day, eff, off, into = 20) => {
+    const og = C.recipeStats({ ...recipe, efficiency: eff, batchSize: into }, eq).og;
+    return { id: 'b' + day, data: { name: 'Brew ' + day, brewDate: `2026-03-${String(day).padStart(2, '0')}`, recipe, measured: { og, fermenterVol: into, preBoilVol: into + 1.5 + off } } };
+  };
+  const two = C.learnEquipment([brew(1, 68, 4.2), brew(2, 67, 4.0)], eq);
+  assert.ok(two.efficiency.value === null && !two.efficiency.change && two.efficiency.used.length === 2, 'learn: two brews are not enough');
+  const l = C.learnEquipment([brew(1, 90, 9), brew(3, 68, 4.2), brew(2, 67, 4.0), brew(4, 69, 4.4), brew(5, 50, 4.1), brew(6, 68, 4.3)], eq);
+  assert.ok(l.efficiency.value === 68 && l.efficiency.change, `learn: efficiency ${l.efficiency.value}`);
+  near(l.boilOff.value, 4.2, 0.001, 'learn: boil-off');
+  assert.deepEqual(l.efficiency.used.map(x => x.id), ['b6', 'b5', 'b4', 'b3', 'b2'], 'learn: the last five brews, newest first');
+  assert.ok(!C.learnEquipment([brew(1, 73, 3.6), brew(2, 72, 3.4), brew(3, 71, 3.5)], eq).efficiency.change, 'learn: close enough is no suggestion');
+  const after = C.learnEquipment([brew(1, 68, 4.2), brew(2, 68, 4.2), brew(3, 68, 4.2)], { ...eq, efficiency: 68, boilOff: 4.2 });
+  assert.ok(!after.efficiency.change && !after.boilOff.change, 'learn: a number that was taken over is not suggested again');
+  const odd = C.learnEquipment([{ id: 'x', data: { recipe, measured: { og: 1.5, fermenterVol: 20, preBoilVol: 10 } } }, { id: 'y', data: { recipe } }, { id: 'z', data: {} }], eq);
+  assert.ok(!odd.efficiency.used.length && !odd.boilOff.used.length, 'learn: impossible or missing numbers are left out');
+}
 // Library recipes: complete, metric, and close to the numbers that their source states.
 {
   // The first set is there at once. The second set comes with loadLibrary().

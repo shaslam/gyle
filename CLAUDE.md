@@ -183,6 +183,14 @@ Equipment, Water and Devices are lists of names, and each name opens a page of i
 `settingsView()` draws both: `at` is the index of the entry that the page shows, or -1 for the list.
 Add and Duplicate open the new entry, and Delete goes back to the list.
 
+### Learning from brews
+
+`learnEquipment()` in `calc.js` compares a profile's `efficiency` and `boilOff` with the median of the last
+five brews that measured them (three at least). Stuart chose this from a list of ideas (2026-12-29). It only
+suggests: **Use** on the profile's page writes the number. A brew counts for the profile whose id is in its
+`equipment` copy. Boil-off takes the profile's kettle loss as right, because a log has no post-boil
+volume. A recipe has its own `efficiency`, so a new number there reaches new recipes only.
+
 ### Settings document
 
 `settings/settings` holds `profiles` + `defaultProfile` (equipment), `waters` + `defaultWater`, `devices`,
