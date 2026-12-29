@@ -2802,69 +2802,87 @@ function welcomeView() {
 }
 
 let storageNote = ''; // a message to show on the Storage card the next time Settings is drawn
-// Settings has one page per subject. The tab bar's Settings link opens the first one.
+// Settings has one page per subject. The tab bar's Settings link opens the first one. Equipment,
+// Water and Devices are lists of names, and each name opens a page of its own: #settings/water/<id>.
 const SETTINGS_PAGES = [['equipment', 'Equipment'], ['water', 'Water'], ['devices', 'Devices'], ['storage', 'Storage']];
 const deviceFieldsSeen = {}, deviceNotes = {}; // per device id, kept while the app is open: ThingSpeak field names, the last test result
-function settingsView(sub) {
-  const page = SETTINGS_PAGES.some(([k]) => k === sub) ? sub : 'equipment';
+// What each of those pages holds: its list in the settings document, the word for one entry, and
+// the heading of the page that shows one.
+const SETTINGS_LISTS = { equipment: { key: 'profiles', what: 'equipment profile', title: 'Equipment profile' }, water: { key: 'waters', what: 'water profile', title: 'Water profile' }, devices: { key: 'devices', what: 'device', title: 'Hydrometer device' } };
+let settingsNew = ''; // the id of an entry that was just added: its page opens with the name selected
+function settingsView(sub = '') {
+  const [first, itemId] = sub.split('/');
+  const page = SETTINGS_PAGES.some(([k]) => k === first) ? first : 'equipment', kind = SETTINGS_LISTS[page];
+  let base = store.get('settings', 'settings'); // what `doc` was copied from, to see a newer copy arrive
   const doc = clone(store.get('settings', 'settings') || {});
   doc.profiles = clone(profiles());
   doc.defaultProfile = defaultProfile().id;
   delete doc.equipment; // older single-profile settings become the first profile
   doc.waters ??= [];
   doc.devices ??= [];
+  const at = itemId ? doc[kind?.key]?.findIndex(x => x.id === decodeURIComponent(itemId)) ?? -1 : -1; // the entry that this page shows
+  if (itemId && kind && at < 0) return notFound(kind.what, '#settings/' + page);
+  const listHash = '#settings/' + page, openItem = x => { location.hash = `${listHash}/${encodeURIComponent(x.id)}`; };
+  const some = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  // The list: one row per entry with its name, a line of facts, and a stamp on the default.
+  const rows = (list, facts, defaultId, none) => (list.length ? `<div class="set-list">${list.map(x => `<a class="set-row" href="${listHash}/${encodeURIComponent(x.id)}">
+      <span class="set-main"><strong>${esc(x.name || 'No name')}</strong><small>${esc(facts(x))}</small></span>${x.id === defaultId ? '<span class="pill s-finished">Default</span>' : ''}<span class="go" aria-hidden="true">→</span></a>`).join('')}</div>` : `<p class="empty">${none}</p>`);
+  // Add an entry and open its page.
+  const add = x => { doc[kind.key].push(x); touch(); settingsNew = x.id; openItem(x); };
   const val = id => ($('#' + id)?.value ?? '').trim();
   const account = signInActions(m => say(m), problem => {
     storageNote = problem || 'Signed in. Changes now save to your account automatically.';
     settingsView('storage');
   });
-  const touch = () => store.put('settings', 'settings', doc);
+  const touch = () => { base = doc; store.put('settings', 'settings', doc); };
   const drawProfiles = () => {
-    const inUse = id => store.list('recipes').filter(r => (r.data.equipment || doc.defaultProfile) === id).length;
-    if (!$('#profiles')) return;
-    $('#profiles').innerHTML = doc.profiles.map((p, i) => `<div class="profile">
+    const el = $('#profiles');
+    if (!el || ctx.doc !== doc) return;
+    const inUse = id => some(store.list('recipes').filter(r => (r.data.equipment || doc.defaultProfile) === id).length, 'recipe');
+    const p = doc.profiles[at], i = at;
+    el.innerHTML = !p ? rows(doc.profiles, x => `${n(+x.batchSize)} L · ${n(+x.efficiency, 0)} % · ${inUse(x.id)}`, doc.defaultProfile, '') : `
       <div class="row">${field({ label: 'Profile name', cls: 'w-name' }, `profiles.${i}.name`, p.name)}
         ${Object.keys(EQUIP_LABELS).map(k => field({ label: EQUIP_LABELS[k], num: 1 }, `profiles.${i}.${k}`, p[k])).join('')}</div>
-      <div class="profile-foot"><span class="count">${inUse(p.id)} recipe${inUse(p.id) === 1 ? '' : 's'}</span>
-        ${p.id === doc.defaultProfile ? '<span class="pill s-finished">Default</span>' : `<button type="button" class="btn small" data-act="default" data-i="${i}">Make default</button>`}
-        <button type="button" class="btn small" data-act="copy" data-i="${i}">Duplicate</button>
-        ${doc.profiles.length > 1 ? `<button type="button" class="btn small danger" data-act="drop" data-i="${i}">Delete</button>` : ''}</div>
-    </div>`).join('');
+      <div class="profile-foot"><span class="count">${inUse(p.id)}</span>
+        ${p.id === doc.defaultProfile ? '<span class="pill s-finished">Default</span>' : '<button type="button" class="btn small" data-act="default">Make default</button>'}
+        <button type="button" class="btn small" data-act="copy">Duplicate</button>
+        ${doc.profiles.length > 1 ? '<button type="button" class="btn small danger" data-act="drop">Delete</button>' : ''}</div>`;
     saveState('settings', 'settings');
   };
   const drawWaters = () => {
-    if (!$('#waters')) return;
-    $('#waters').innerHTML = doc.waters.length ? doc.waters.map((w, i) => `<div class="profile">
+    const el = $('#waters');
+    if (!el || ctx.doc !== doc) return;
+    const w = doc.waters[at], i = at;
+    el.innerHTML = !w ? rows(doc.waters, x => C.IONS.map(k => `${ION_LABELS[k]}\u00a0${n(+x[k] || 0, 0)}`).join(' · '), doc.defaultWater, 'No water profiles yet. Recipes start from RO or distilled water until you add your own.') : `
       <div class="row">${field({ label: 'Water name', cls: 'w-name' }, `waters.${i}.name`, w.name)}</div>
       <div class="row ions-row">${C.IONS.map(k => field({ label: `${ION_LABELS[k]} ppm`, num: 1, step: 1 }, `waters.${i}.${k}`, w[k])).join('')}</div>
       <div class="profile-foot"><span class="count"></span>
-        ${w.id === doc.defaultWater ? '<span class="pill s-finished">Default</span>' : `<button type="button" class="btn small" data-act="default-water" data-i="${i}">Make default</button>`}
-        <button type="button" class="btn small danger" data-act="drop-water" data-i="${i}">Delete</button></div>
-    </div>`).join('') : '<p class="empty">No water profiles yet. Recipes start from RO or distilled water until you add your own.</p>';
+        ${w.id === doc.defaultWater ? '<span class="pill s-finished">Default</span>' : '<button type="button" class="btn small" data-act="default-water">Make default</button>'}
+        <button type="button" class="btn small danger" data-act="drop-water">Delete</button></div>`;
     saveState('settings', 'settings');
   };
   const drawDevices = () => {
     const el = $('#devices');
-    if (!el) return;
-    const used = id => store.list('brews').filter(x => x.data.deviceId === id).length;
-    el.innerHTML = doc.devices.length ? doc.devices.map((d, i) => {
+    if (!el || ctx.doc !== doc) return; // the answer of a test can arrive when another page is open
+    const used = id => { const u = store.list('brews').filter(x => x.data.deviceId === id).length; return u ? some(u, 'brew') : 'No brews yet'; };
+    const d = doc.devices[at], i = at;
+    if (!d) el.innerHTML = rows(doc.devices, x => `${x.channel ? `ThingSpeak channel ${x.channel}` : 'No channel yet'} · ${used(x.id)}`, null, 'No devices yet.');
+    else {
       const seen = deviceFieldsSeen[d.id];
       const pick = (key, label) => {
         const opts = seen || (d[key] ? { [d[key]]: `field ${d[key]}` } : {});
         return `<label class="fld" for="dv-${key}-${i}"><span>${label}</span><select id="dv-${key}-${i}" data-p="devices.${i}.${key}"><option value="">Work it out</option>${Object.entries(opts).map(([k, name]) => `<option value="${esc(k)}"${String(d[key] || '') === k ? ' selected' : ''}>${esc(k)}: ${esc(name)}</option>`).join('')}</select></label>`;
       };
-      const u = used(d.id);
-      return `<div class="profile">
+      el.innerHTML = `
         <div class="row">${field({ label: 'Device name', cls: 'w-name' }, `devices.${i}.name`, d.name)}</div>
         <div class="row">${field({ label: 'ThingSpeak channel ID' }, `devices.${i}.channel`, d.channel)}
           <label class="fld w-name" for="dv-key-${i}"><span>Read API key (blank if public)</span><input id="dv-key-${i}" type="password" autocomplete="off" data-dev-key="${i}" value="${esc(tsKey(d.channel))}"></label></div>
         ${seen || d.gravityField || d.tempField ? `<div class="row">${pick('gravityField', 'Gravity field')}${pick('tempField', 'Temperature field')}</div>` : ''}
         <p class="hint" role="status">${esc(deviceNotes[d.id] || '')}</p>
-        <div class="profile-foot"><span class="count">${u ? `${u} brew${u === 1 ? '' : 's'}` : 'No brews yet'}</span>
-          <button type="button" class="btn small" data-act="dev-test" data-i="${i}">Test</button>
-          <button type="button" class="btn small danger" data-act="drop-device" data-i="${i}">Delete</button></div>
-      </div>`;
-    }).join('') : '<p class="empty">No devices yet.</p>';
+        <div class="profile-foot"><span class="count">${used(d.id)}</span>
+          <button type="button" class="btn small" data-act="dev-test">Test</button>
+          <button type="button" class="btn small danger" data-act="drop-device">Delete</button></div>`;
+    }
     saveState('settings', 'settings');
   };
   ctx = {
@@ -2876,7 +2894,11 @@ function settingsView(sub) {
       const d = doc.devices[+t.dataset.devKey];
       if (d) setTsKey(d.channel, t.value.trim());
     },
-    refresh: () => saveState('settings', 'settings'),
+    // A sync brought newer settings: draw them, so that an edit does not put the old ones back.
+    refresh() {
+      if (page !== 'storage' && store.get('settings', 'settings') !== base) settingsView(sub);
+      else saveState('settings', 'settings');
+    },
     // A changed channel ID takes the key in its box along with it.
     update() {
       doc.devices.forEach((d, i) => { const k = $(`#dv-key-${i}`); if (k) setTsKey(d.channel, k.value.trim()); });
@@ -2886,17 +2908,12 @@ function settingsView(sub) {
       save: () => commit('settings', 'settings'),
       'add-water'() {
         const w = { id: 'w-' + uid(), name: doc.waters.length ? 'New water' : 'My tap water', ca: 0, mg: 0, na: 0, cl: 0, so4: 0, hco3: 0 };
-        doc.waters.push(w);
         doc.defaultWater ??= w.id;
-        touch(); drawWaters();
+        add(w);
       },
-      'add-device'() {
-        doc.devices.push({ id: 'd-' + uid(), name: doc.devices.length ? 'New device' : 'iSpindel', type: 'thingspeak', channel: '', gravityField: '', tempField: '' });
-        touch(); drawDevices();
-        $(`#f-devices-${doc.devices.length - 1}-name`)?.focus();
-      },
-      async 'dev-test'(btn) {
-        const i = +btn.dataset.i, d = doc.devices[i];
+      'add-device': () => add({ id: 'd-' + uid(), name: doc.devices.length ? 'New device' : 'iSpindel', type: 'thingspeak', channel: '', gravityField: '', tempField: '' }),
+      async 'dev-test'() {
+        const i = at, d = doc.devices[i];
         if (!d) return;
         const key = ($(`#dv-key-${i}`)?.value || '').trim();
         setTsKey(d.channel, key);
@@ -2917,32 +2934,25 @@ function settingsView(sub) {
       },
       'drop-device'(b) {
         if (!confirmTap(b, 'Tap again to delete')) return;
-        doc.devices.splice(+b.dataset.i, 1);
-        touch(); drawDevices();
+        doc.devices.splice(at, 1);
+        touch(); location.hash = listHash;
         toast('Device deleted. Brews keep the readings they already have.');
       },
-      'default-water'(b) { doc.defaultWater = doc.waters[+b.dataset.i].id; touch(); drawWaters(); },
+      'default-water'() { doc.defaultWater = doc.waters[at].id; touch(); drawWaters(); },
       'drop-water'(b) {
         if (!confirmTap(b, 'Tap again to delete')) return;
-        const [gone] = doc.waters.splice(+b.dataset.i, 1);
+        const [gone] = doc.waters.splice(at, 1);
         if (doc.defaultWater === gone.id) doc.defaultWater = doc.waters[0]?.id;
-        touch(); drawWaters();
+        touch(); location.hash = listHash;
       },
-      'add-profile'() {
-        doc.profiles.push({ ...C.DEFAULT_EQUIP, id: 'p-' + uid(), name: 'New profile' });
-        touch(); drawProfiles();
-      },
-      copy(b) {
-        const src = doc.profiles[+b.dataset.i];
-        doc.profiles.push({ ...clone(src), id: 'p-' + uid(), name: src.name + ' (copy)' });
-        touch(); drawProfiles();
-      },
-      default(b) { doc.defaultProfile = doc.profiles[+b.dataset.i].id; touch(); drawProfiles(); },
+      'add-profile': () => add({ ...C.DEFAULT_EQUIP, id: 'p-' + uid(), name: 'New profile' }),
+      copy() { const src = doc.profiles[at]; add({ ...clone(src), id: 'p-' + uid(), name: src.name + ' (copy)' }); },
+      default() { doc.defaultProfile = doc.profiles[at].id; touch(); drawProfiles(); },
       drop(b) {
         if (!confirmTap(b, 'Tap again to delete')) return;
-        const [gone] = doc.profiles.splice(+b.dataset.i, 1);
+        const [gone] = doc.profiles.splice(at, 1);
         if (doc.defaultProfile === gone.id) doc.defaultProfile = doc.profiles[0].id;
-        touch(); drawProfiles();
+        touch(); location.hash = listHash;
         toast('Profile deleted. Recipes that used it now use the default.');
       },
       // ---- storage ----
@@ -3054,14 +3064,19 @@ function settingsView(sub) {
       <div id="storage"></div>
     </section>`,
   };
-  view.innerHTML = `
-    <div class="page-head"><h1>Settings</h1>${page === 'storage' ? '' : '<div class="actions"><button type="button" class="btn primary" id="save-btn" data-act="save"></button></div>'}</div>
+  const saveBtn = '<div class="actions"><button type="button" class="btn primary" id="save-btn" data-act="save"></button></div>';
+  if (at >= 0) view.innerHTML = `
+    <div class="page-head"><a class="back" href="${listHash}">← ${SETTINGS_PAGES.find(([k]) => k === page)[1]}</a>${saveBtn}</div>
+    <section class="card"><div class="sec-head"><h2>${kind.title}</h2></div><div id="${kind.key}"></div></section>`;
+  else view.innerHTML = `
+    <div class="page-head"><h1>Settings</h1>${page === 'storage' ? '' : saveBtn}</div>
     <nav class="segs subnav" aria-label="Settings pages">${SETTINGS_PAGES.map(([k, t]) => `<a class="seg${k === page ? ' on' : ''}" href="#settings/${k}"${k === page ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
     ${pages[page]}`;
   drawProfiles();
   drawWaters();
   drawDevices();
   drawStorage();
+  if (at >= 0 && doc[kind.key][at].id === settingsNew) { settingsNew = ''; const el = $(`#f-${kind.key}-${at}-name`); el?.focus(); el?.select(); }
 }
 
 // ---------- shell ----------
@@ -3362,7 +3377,7 @@ store.on(() => {
   const synced = store.status.state === 'synced';
   // After a pull, list pages redraw; open editors only refresh their save button so typing is never interrupted.
   if (synced && !lastSynced && /^(recipes|brews)\/$/.test(routeKey)) route(true);
-  else if (synced && !lastSynced && view.querySelector('.empty-state') && /^(recipe|brew)\//.test(routeKey)) route(true);
+  else if (synced && !lastSynced && view.querySelector('.empty-state') && /^(recipe|brew|settings)\//.test(routeKey)) route(true);
   else if (ctx.ref && ctx.ref() !== ctx.doc) redraw(); // storage had a newer copy of the open document
   else ctx.refresh?.();
   lastSynced = synced;

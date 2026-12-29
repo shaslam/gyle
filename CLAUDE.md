@@ -15,6 +15,7 @@ node tests/calc.test.mjs           # brewing maths, BeerJSON round trip, water a
 python3 tests/browser/supabase.py  # browser tests against simulated services; see the header of each file
 python3 tests/browser/timer.py     # the timer between two tabs, and between the web and the app (stops at a failure)
 python3 tests/browser/notes.py     # notes with Edit and Save, drafts, and the refractometer tool (stops at a failure)
+python3 tests/browser/settings.py  # the lists in Settings and the page of each entry (stops at a failure)
 python3 tests/browser/native.py    # the web files in Android-app mode, with a fake GyleNative object
 python3 tests/browser/ios.py       # the web files in iOS-app mode, in Playwright's WebKit, with the real ios/bridge.js
 cd android && ./gradlew assembleDebug lintDebug   # the Android app (needs android/local.properties with sdk.dir)
@@ -174,6 +175,13 @@ All other fields still save as he types.
 in Settings → Devices. A brew stores `deviceId` and its hourly `deviceReadings`. The ThingSpeak
 read key is in localStorage only, as `gyle.tskey.<channel>`. Brews from before devices existed
 held `device: { channel, … }`. `adoptOldDevice()` turns that into a settings device on open.
+
+### Settings pages
+
+Equipment, Water and Devices are lists of names, and each name opens a page of its own
+(`#settings/water/<id>`), because Stuart did not like every entry open on one page (2026-12-29).
+`settingsView()` draws both: `at` is the index of the entry that the page shows, or -1 for the list.
+Add and Duplicate open the new entry, and Delete goes back to the list.
 
 ### Settings document
 

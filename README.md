@@ -25,7 +25,7 @@ file does not work because the code uses JavaScript modules.
 
 ## Where your data lives
 
-Settings → Storage offers three choices. Settings has three pages: Equipment, Water and Storage. In all of them the browser keeps a working copy,
+Settings → Storage offers three choices. Settings has four pages: Equipment, Water, Devices and Storage. The first three are lists of names. Press a name to see that entry and to change it. In all of them the browser keeps a working copy,
 so the app works offline and nothing is lost mid-brew.
 
 - **This device**: the browser only.
@@ -340,7 +340,7 @@ phosphoric) for your target pH. It is a simple charge-balance estimate, good to 
 
 Gyle reads gravity from an iSpindel that posts to a ThingSpeak channel.
 
-1. Go to **Settings → Devices** and press **Add device**.
+1. Go to **Settings → Devices** and press **Add device**. The page of the new device opens.
 2. Enter a name, the channel ID and, for a private channel, the Read API key.
 3. Press **Test**. Gyle shows the latest reading and which fields hold gravity and temperature.
 4. On a brew log, choose the device on the Hydrometer card.

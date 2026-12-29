@@ -305,8 +305,14 @@ input[type="checkbox"] { width: 22px; height: 22px; flex: 0 0 22px; accent-color
 .results dt { color: var(--muted); font-size: 14px; }
 .results dd { margin: 0; font: 400 16px/1 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* ---- equipment profiles ---- */
-.profile { margin-top: 12px; padding: 12px; border: 1.5px solid var(--line); border-radius: 10px; background: rgb(255 250 240 / .55); }
+/* ---- equipment, water and devices: a list of names, and a page for each ---- */
+.set-list { margin-top: 10px; }
+.set-row { display: flex; align-items: center; gap: 10px; padding: 12px 2px; border-top: 1.5px dashed var(--line); color: inherit; text-decoration: none; }
+.set-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.set-main strong { font: 600 15px/1.25 var(--font-body); overflow-wrap: anywhere; }
+.set-main small { color: var(--muted); font-size: 12.5px; }
+.set-row:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.set-row .go { flex: 0 0 auto; font-size: 18px; color: var(--warn); }
 .profile-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .profile-foot .count { margin-right: auto; }
 #fit-line .btn { margin: 4px 0 0 4px; }
