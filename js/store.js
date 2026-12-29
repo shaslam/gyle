@@ -62,6 +62,9 @@ class Store {
   persist() { ls.set(LS_CACHE, this.docs); }
   #saveMode() { ls.set(LS_MODE, { mode: this.mode, owner: this.owner, ...(this.demo ? { demo: true } : {}) }); }
 
+  // The account ended the sign-in while something else than a sync was talking to it.
+  signInEnded(message) { this.#setStatus('error', message); }
+
   // ---- choosing where data lives ----
   setMode(mode) {
     this.mode = mode;
@@ -169,6 +172,7 @@ class Store {
     try {
       for (const kind of KINDS) {
         const remote = await backend.list(kind);
+        if (kind === 'settings') remote.delete('timer'); // timer-sync.js looks after that one
         const docs = this.docs[kind];
         for (const [id, version] of remote) {
           const d = docs[id];

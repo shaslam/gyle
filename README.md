@@ -103,6 +103,7 @@ js/backend-supabase.js  storage backend: Supabase account (sign-in + documents t
 js/config.js        Supabase project URL and public key
 supabase/setup.sql  database setup for the Supabase backend
 js/timer.js         brew-day timer, alerts and notifications
+js/timer-sync.js    keeps the timer the same on every device of a Gyle account
 js/sources.js       reading sources for automatic gravity readings (ThingSpeak)
 js/library.js       the Library: reference recipes, read-only. The first, hand-made set
 js/library-more.js  the larger second set, which loads when the Library opens
@@ -263,6 +264,12 @@ alert for every hop and kettle addition) and one per whirlpool stand. An alert b
 vibrates the phone, shows a banner in the app and, if you allow it, sends a browser
 notification. The countdown survives a reload and keeps running while you use other
 parts of the app. While the timer runs, the browser tab title shows the time left and the step.
+
+If you use a Gyle account, the timer is the same on every device that is signed in. Start,
+pause, or change the step on one device, and the others follow in about 5 seconds while Gyle
+is open on them. The apps then set their own alerts. An app that is closed does not know about a
+timer that you start, pause or change on another device until you open the app. Without an
+account, the timer stays in one browser.
 
 The steps of a brew log are in two cards: **Brew day**, which ends with the yeast pitch, and
 **Fermentation**, which holds the fermentation steps and the dry hops. Press the

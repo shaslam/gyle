@@ -4,6 +4,7 @@ import { parseBeerXML, toBeerXML, decodeXmlBytes } from './beerxml.js';
 import { toBeerJSON, fromBeerJSON, blankRecipe } from './beerjson.js';
 import { store } from './store.js';
 import { timer } from './timer.js';
+import { startTimerSync } from './timer-sync.js';
 import { fetchThingSpeak, stableFor, inBeer } from './sources.js';
 import { sheetHtml, sheetPdf } from './brewsheet.js';
 import { isBrewfatherBackup, fromBrewfatherBackup } from './brewfather.js';
@@ -2871,6 +2872,7 @@ function settingsView(sub) {
           try { await store.push(); } catch { if (!confirmTap(btn, 'Unsaved changes. Tap again to sign out anyway')) return; }
         }
         await store.account.signOut();
+        timer.clear(); // it stays in the account
         store.wipe();
         if (native) { toast('Signed out. Your recipes are in your account, no longer on this phone.'); return void route(); } // the welcome screen
         storageNote = 'Signed out. Your recipes are in your account, no longer on this device.';
@@ -3279,6 +3281,7 @@ drawTabTitle();
 route();
 greet(arrived);
 store.sync();
+startTimerSync();
 
 // First run without a repo (a local test, say): load the example recipe that ships in recipes/.
 // The apps have the demo for this.

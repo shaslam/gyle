@@ -129,10 +129,22 @@ export class SupabaseBackend {
     }
   }
 
-  // A valid access token, refreshed when it is about to run out.
+  // A valid access token, refreshed when it is about to run out. A refresh token works once, so
+  // only one refresh runs at a time: in this page (#refreshing) and among the tabs (the lock).
+  #refreshing = null;
   async #token() {
     const s = this.#state.session;
     if (!s) throw Object.assign(new Error('Sign in to your Gyle account in Settings.'), { status: 401 });
+    if (s.expires_at - Date.now() > 60000) return s.access_token;
+    const go = () => this.#refresh();
+    this.#refreshing ??= Promise.resolve(navigator.locks ? navigator.locks.request('gyle-token', go) : go()).finally(() => { this.#refreshing = null; });
+    return this.#refreshing;
+  }
+  async #refresh() {
+    let s = this.#state.session;
+    if (!s) throw Object.assign(new Error('Sign in to your Gyle account in Settings.'), { status: 401 });
+    const stored = read().session; // another tab may have refreshed it already
+    if (stored?.user?.id === s.user.id && stored.expires_at > s.expires_at) s = this.#state.session = stored;
     if (s.expires_at - Date.now() > 60000) return s.access_token;
     try {
       const out = await this.#fetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: s.refresh_token } });

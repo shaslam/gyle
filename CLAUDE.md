@@ -13,6 +13,7 @@ the user-facing guide; this is the working context.
 python3 -m http.server 8000        # then open http://localhost:8000 (ES modules need http, not file://)
 node tests/calc.test.mjs           # brewing maths, BeerJSON round trip, water and mash pH
 python3 tests/browser/supabase.py  # browser tests against simulated services; see the header of each file
+python3 tests/browser/timer.py     # the timer between two tabs, and between the web and the app (stops at a failure)
 python3 tests/browser/native.py    # the web files in Android-app mode, with a fake GyleNative object
 python3 tests/browser/ios.py       # the web files in iOS-app mode, in Playwright's WebKit, with the real ios/bridge.js
 cd android && ./gradlew assembleDebug lintDebug   # the Android app (needs android/local.properties with sdk.dir)
@@ -62,7 +63,8 @@ The Android app and the iOS app pack the web files at build time. After a change
 | `.github/workflows/ios-build.yml` | Builds `ios/` for the simulator on a GitHub Mac (push under `ios/`, or by hand). The only compile check there is without a Mac |
 | `js/brewsheet.js` | Brew sheet: `sheetHtml(model)` and `sheetPdf(model)` draw the same description. `sheetModel()` in `app.js` builds it |
 | `js/pdf.js` | Minimal PDF writer: A4 pages, Helvetica and Helvetica-Bold (not embedded, WinAnsi only), text, lines, boxes, shapes |
-| `js/timer.js` | Brew-day timer, alerts, notifications, wake lock |
+| `js/timer.js` | Brew-day timer, alerts, notifications, wake lock. Tabs of one browser share it through the `storage` event |
+| `js/timer-sync.js` | The timer on every device of a Gyle account (Supabase only). See "Timer sync" below |
 | `js/sources.js` | Reading sources for automatic gravity readings (ThingSpeak, for an iSpindel) |
 | `fonts/` | Self-hosted Alfa Slab One, Archivo (variable width and weight) and IBM Plex Mono, Latin subsets, with their OFL licence texts. `@font-face` rules are at the top of `css/app.css` |
 | `sw.js` | Minimal service worker so Android can show timer notifications. Caches nothing |
@@ -109,6 +111,18 @@ implements `id`, `ready`, `canWrite`, `auto`, `words`, `list(kind)`, `read(kind,
 `write(...)`, `remove(...)`. Git saves on an explicit commit; Supabase auto-saves about 2.5 s
 after the last edit. `store.adopt()` re-queues the whole working copy when the backend
 changes (this is how data migrates between backends); `store.wipe()` runs on sign-out.
+
+### Timer sync
+
+Stuart asked for a timer that he starts on the web to run in the Android app too (2026-12-29). The
+document `settings/timer` holds the timer state plus `at`, the time of the last press. It does not go
+through `store.docs`: `store.sync()` skips it, and `timer-sync.js` reads and writes it with the account
+backend. Only a press on a started timer is sent (`pressed()` in `timer.js`), the newest press wins,
+and each device counts down to the same `endsAt` by its own clock. A visible page asks every 5 s, a
+hidden page with a running timer every 30 s. `gyle.timer.sync.v1` holds the last version seen and a
+press that still waits for a connection. An app that is closed hears nothing, because there is no push
+service. `timer.adopt()` marks alerts more than 30 s late as done, so a device that opens later is silent.
+Because of the polling, `#token()` in `backend-supabase.js` lets one tab at a time renew the sign-in.
 
 ### Recipe versions
 

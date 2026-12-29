@@ -2,6 +2,7 @@
 // counting while you look at a recipe or a calculator. The end time is saved in
 // the browser: reloading the page or waking the phone picks the countdown up
 // where it should be, and anything missed in the meantime is announced at once.
+// Tabs of one browser share the timer through localStorage. timer-sync.js shares it between devices.
 //
 // A timer is a list of segments (mash steps, the boil, a whirlpool stand):
 //   { name, min, alerts: [{ at: minutes remaining, text }] }
@@ -9,6 +10,7 @@
 import { native } from './native.js';
 
 const KEY = 'gyle.timer.v1';
+export const SYNC_KEY = 'gyle.timer.sync.v1'; // belongs to timer-sync.js
 const PREFS = 'gyle.timer.prefs.v1';
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } };
@@ -16,6 +18,7 @@ const write = (k, v) => { try { v == null ? localStorage.removeItem(k) : localSt
 let state = read(KEY, null);
 const prefs = { wake: true, ...read(PREFS, {}) };
 const listeners = new Set();
+let pressed = () => {}; // timer-sync.js listens here for changes that a person made
 let audio = null, wakeLock = null, swReg = null;
 
 const save = () => { write(KEY, state); plan(); };
@@ -99,7 +102,8 @@ function plan() {
 plan(); // a timer that was running when the app closed
 if (native) acquireWake();
 
-function tick() {
+// `keep` is false when another tab already saved a newer state: this tab then only raises its alerts.
+function tick(keep = true) {
   if (!state?.endsAt) return;
   const rem = state.endsAt - Date.now();
   const seg = state.segments[state.seg];
@@ -111,23 +115,41 @@ function tick() {
   if (rem <= 0) {
     const key = alertKey('end');
     state.endsAt = null; state.remaining = 0; state.done = true;
-    save(); releaseWake();
+    if (keep) save();
+    releaseWake();
     const next = state.segments[state.seg + 1];
     fire(`${seg.name} finished`, due.join('. ') || (next ? `Next: ${next.name}` : 'All timed steps are done'), key);
     emit('change');
     return;
   }
   if (due.length) {
-    save();
+    if (keep) save();
     fire(`${seg.name}: ${Math.round(rem / 60000)} min left`, due.join('. '), alertKey(Math.min(...ats)));
     emit('change');
   }
   emit('tick');
 }
-setInterval(tick, 500);
+setInterval(() => tick(), 500);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { tick(); acquireWake(); }
 });
+
+// Another tab changed the timer. A timer that was only looked at there (not started) is left
+// alone, because two tabs on two brew logs would otherwise keep replacing each other's timer.
+window.addEventListener('storage', e => {
+  if (e.key !== KEY) return;
+  const incoming = read(KEY, null);
+  if (!incoming?.started && !(state?.started && !state.done)) return;
+  tick(false);
+  state = incoming;
+  if (state?.endsAt) acquireWake(); else releaseWake();
+  emit('change');
+});
+// A browser gives a page no sound until the person touches it. Start does that, but after a reload,
+// or with a timer started elsewhere, there was no such press: the next one anywhere counts.
+for (const type of ['click', 'keydown']) {
+  document.addEventListener(type, () => { if (state?.endsAt && audio?.state !== 'running') unlockAudio(); }, true);
+}
 
 // An app sends this event when the person answered its question about notifications.
 if (native) window.addEventListener('gyle-notify', () => {
@@ -145,9 +167,11 @@ export const timer = {
   // Point the timer at a brew. Keeps a timer already set up for the same brew unless `force`.
   open(brewId, brewName, segments, force = false) {
     if (state?.brewId === brewId && !force) return;
+    const taken = state?.started && !state.done; // from another brew, or from this one
     releaseWake();
     state = { brewId, brewName, segments, seg: 0, endsAt: null, remaining: (segments[0]?.min || 0) * 60000, fired: {}, started: false, done: false };
     save(); emit('change');
+    if (taken) pressed();
   },
   start() {
     if (!state || state.endsAt || state.remaining <= 0) return;
@@ -155,11 +179,13 @@ export const timer = {
     state.endsAt = Date.now() + state.remaining;
     state.started = true; state.done = false;
     save(); acquireWake(); emit('change'); tick();
+    pressed();
   },
   pause() {
     if (!state?.endsAt) return;
     state.remaining = this.remaining(); state.endsAt = null;
     save(); releaseWake(); emit('change');
+    pressed();
   },
   // Jump to a segment and reset it to its full time.
   select(i) {
@@ -168,14 +194,37 @@ export const timer = {
     state.remaining = state.segments[i].min * 60000;
     Object.keys(state.fired).filter(k => k.startsWith(i + ':')).forEach(k => delete state.fired[k]);
     save(); releaseWake(); emit('change');
+    if (state.started) pressed();
   },
   adjust(minutes) {
     if (!state) return;
     if (state.endsAt) state.endsAt = Math.max(Date.now() + 1000, state.endsAt + minutes * 60000);
     else { state.remaining = Math.max(0, state.remaining + minutes * 60000); state.done = state.done && state.remaining <= 0; }
     save(); emit('change');
+    if (state.started) pressed();
   },
-  clear() { state = null; save(); releaseWake(); emit('change'); },
+  // Forget the timer on this device only.
+  clear() { state = null; write(SYNC_KEY, null); save(); releaseWake(); emit('change'); },
+
+  // ---- for timer-sync.js ----
+  onPress(fn) { pressed = fn; },
+  snapshot() { return state && JSON.parse(JSON.stringify(state)); },
+  // Take over the timer of another device. An alert that was due more than 30 s ago sounded there,
+  // so it is marked as done here and makes no noise. Returns false when it is not a timer.
+  adopt(other) {
+    if (!other?.brewId || !other.segments?.[other.seg]) return false;
+    const { at, ...rest } = other;
+    state = { ...rest, fired: { ...rest.fired } };
+    if (state.endsAt) {
+      const late = Date.now() - 30000;
+      state.segments[state.seg].alerts.forEach((a, j) => { if (state.endsAt - a.at * 60000 < late) state.fired[`${state.seg}:${j}`] = 1; });
+      if (state.endsAt < late) { state.endsAt = null; state.remaining = 0; state.done = true; }
+    }
+    save();
+    if (state.endsAt) acquireWake(); else releaseWake();
+    emit('change'); tick();
+    return true;
+  },
 
   setWake(on) { prefs.wake = !!on; write(PREFS, prefs); if (on) acquireWake(); else releaseWake(); },
   // 'granted' | 'denied' | 'default' (not asked yet) | 'unsupported'
